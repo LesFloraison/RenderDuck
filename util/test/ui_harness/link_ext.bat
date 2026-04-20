@@ -1,2 +1,2 @@
-mkdir %APPDATA%\qrenderdoc\extensions\renderdoc_test
-mklink /J %APPDATA%\qrenderdoc\extensions\renderdoc_test\ui_harness %~DP0
+mkdir %APPDATA%\qriderduck\extensions\riderduck_test
+mklink /J %APPDATA%\qriderduck\extensions\riderduck_test\ui_harness %~DP0

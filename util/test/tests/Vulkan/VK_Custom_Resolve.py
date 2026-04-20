@@ -1,6 +1,6 @@
 from typing import Dict, List
 
-import renderdoc as rd
+import riderduck as rd
 import rdtest
 import rdtest.util
 

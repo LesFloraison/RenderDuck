@@ -11,7 +11,7 @@ Event IDs *typically* correspond 1-to-1 with function calls made by the applicat
 
 Event IDs are normally contiguous and ascending starting from 1, however there is an exception to this. When a capture has no marker regions in it and you have the option enabled to add fake marker regions, these will be given higher EIDs so you may find a marker region with EID 100 with children 5-10.
 
-For how event IDs are used to browse the frame and control RenderDoc's replay, see also information about :ref:`the current event <currentevent>`.
+For how event IDs are used to browse the frame and control RiderDuck's replay, see also information about :ref:`the current event <currentevent>`.
 
 .. _actions:
 
@@ -20,19 +20,19 @@ Actions
 
 Actions are typically what are used to browse the frame. Actions include any event which will execute shader code such as a draw or dispatch, but also includes anything that can modify memory or have visible side-effects like copies and clears. Although debug markers do not modify anything and have no semantic impact they are considered actions so that they can form the hierarchy that organises the actions in a capture.
 
-RenderDoc organises event information around actions, as the list of actions in a capture can be returned via :meth:`~qrenderdoc.CaptureContext.CurRootActions` or :meth:`~renderdoc.ReplayController.GetRootActions`. These actions are those immediately at the root of the capture but each action can have children - commonly marker regions but also multi-draw calls.
+RiderDuck organises event information around actions, as the list of actions in a capture can be returned via :meth:`~qriderduck.CaptureContext.CurRootActions` or :meth:`~riderduck.ReplayController.GetRootActions`. These actions are those immediately at the root of the capture but each action can have children - commonly marker regions but also multi-draw calls.
 
-Actions are represented as a :class:`~renderdoc.ActionDescription` which contains a number of optional properties depending on the type of the action. Some properties are unified between different variations for ease, so e.g. :data:`~renderdoc.ActionDescription.numIndices` represents both the number of rendered indices for an indexed draw as well as the number of rendered vertices for a non-indexed draw.
+Actions are represented as a :class:`~riderduck.ActionDescription` which contains a number of optional properties depending on the type of the action. Some properties are unified between different variations for ease, so e.g. :data:`~riderduck.ActionDescription.numIndices` represents both the number of rendered indices for an indexed draw as well as the number of rendered vertices for a non-indexed draw.
 
-For historical reasons in RenderDoc each action contains a list of events in :data:`~renderdoc.ActionDescription.events`. Each action has the events leading up to it - e.g. for a draw it will have any state-setting that happened between the previous action and the current one.
+For historical reasons in RiderDuck each action contains a list of events in :data:`~riderduck.ActionDescription.events`. Each action has the events leading up to it - e.g. for a draw it will have any state-setting that happened between the previous action and the current one.
 
 .. _apiparams:
 
 API parameters
 --------------
 
-The :class:`~renderdoc.APIEvent` does not contain any details about the parameters to the call itself or even its name, it is a lightweight representation. For getting this information you can cross-reference to the structured data representation which contains an iterable record of the parameters and their contents.
+The :class:`~riderduck.APIEvent` does not contain any details about the parameters to the call itself or even its name, it is a lightweight representation. For getting this information you can cross-reference to the structured data representation which contains an iterable record of the parameters and their contents.
 
-This can be looked up by cross-referencing from :data:`~renderdoc.APIEvent.chunkIndex` into the list of chunks in :class:`~renderdoc.SDFile` obtained from :meth:`~qrenderdoc.CaptureContext.GetStructuredFile` or :meth:`~renderdoc.ReplayController.GetStructuredFile`.
+This can be looked up by cross-referencing from :data:`~riderduck.APIEvent.chunkIndex` into the list of chunks in :class:`~riderduck.SDFile` obtained from :meth:`~qriderduck.CaptureContext.GetStructuredFile` or :meth:`~riderduck.ReplayController.GetStructuredFile`.
 
 For more information see :doc:`the page on Structured Data <structured_data>`.

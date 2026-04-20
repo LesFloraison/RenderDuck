@@ -8,32 +8,32 @@ This could for example be run as a command line argument when starting the UI, t
 Fetching Buffer Metadata
 ------------------------
 
-First we iterate through the list of buffers (:meth:`~qrenderdoc.CaptureContext.GetBuffers`) to find the one we want. The selection criteria would be up to you, in this case we look at the buffer's name (:meth:`~qrenderdoc.CaptureContext.GetResourceName`) and choose a buffer using that - however it could also be a particular size, or the buffer :doc:`bound to a shader <shader_refl>` at a given event. To keep the example flexible we will default to using the last buffer in the list if one doesn't match the criteria.
+First we iterate through the list of buffers (:meth:`~qriderduck.CaptureContext.GetBuffers`) to find the one we want. The selection criteria would be up to you, in this case we look at the buffer's name (:meth:`~qriderduck.CaptureContext.GetResourceName`) and choose a buffer using that - however it could also be a particular size, or the buffer :doc:`bound to a shader <shader_refl>` at a given event. To keep the example flexible we will default to using the last buffer in the list if one doesn't match the criteria.
 
 .. tip::
 
-    If you already have the :ref:`Resource ID <resourceids>` of the buffer you want, you can use :meth:`~qrenderdoc.CaptureContext.GetBuffer` to fetch the descriptor for it.
+    If you already have the :ref:`Resource ID <resourceids>` of the buffer you want, you can use :meth:`~qriderduck.CaptureContext.GetBuffer` to fetch the descriptor for it.
 
 .. highlight:: python
 .. code:: python
 
-    mybuf = renderdoc.ResourceId.Null()
+    mybuf = riderduck.ResourceId.Null()
 
-    for buf in pyrenderdoc.GetBuffers():
-        print(f"buf {buf.resourceId} is {pyrenderdoc.GetResourceName(buf.resourceId)}")
+    for buf in pyriderduck.GetBuffers():
+        print(f"buf {buf.resourceId} is {pyriderduck.GetResourceName(buf.resourceId)}")
 
         mybuf = buf.resourceId
 
         # here put your actual selection criteria - i.e. look for a particular name
-        if "Vertex" in pyrenderdoc.GetResourceName(buf.resourceId):
+        if "Vertex" in pyriderduck.GetResourceName(buf.resourceId):
             break
 
-    print(f"selected {pyrenderdoc.GetResourceName(mybuf)}")
+    print(f"selected {pyriderduck.GetResourceName(mybuf)}")
 
 Opening Buffer Viewer
 ---------------------
 
-Once we've identified the buffer we want to view, we create a buffer viewer (:meth:`~qrenderdoc.CaptureContext.ViewBuffer`) and display it on the main tool area (:meth:`~qrenderdoc.CaptureContext.AddDockWindow`).
+Once we've identified the buffer we want to view, we create a buffer viewer (:meth:`~qriderduck.CaptureContext.ViewBuffer`) and display it on the main tool area (:meth:`~qriderduck.CaptureContext.AddDockWindow`).
 
 .. highlight:: python
 .. code:: python
@@ -44,12 +44,12 @@ Once we've identified the buffer we want to view, we create a buffer viewer (:me
     uint flags;
     """
 
-    if mybuf != renderdoc.ResourceId.Null():
+    if mybuf != riderduck.ResourceId.Null():
         # Open a new buffer viewer for this buffer, with the given format
-        bufview = pyrenderdoc.ViewBuffer(0, 0, mybuf, formatter)
+        bufview = pyriderduck.ViewBuffer(0, 0, mybuf, formatter)
 
         # Show the buffer viewer on the main tool area
-        pyrenderdoc.AddDockWindow(bufview.Widget(), qrenderdoc.DockReference.MainToolArea, None)
+        pyriderduck.AddDockWindow(bufview.Widget(), qriderduck.DockReference.MainToolArea, None)
 
 .. figure:: ../../imgs/python/BufferViewer.png
 
@@ -58,19 +58,19 @@ Once we've identified the buffer we want to view, we create a buffer viewer (:me
 Fetching Buffer Contents
 ------------------------
 
-Lastly we'll go a step further and fetch the buffer data (:meth:`~renderdoc.ReplayController.GetBufferData`) ourselves to print the first 8 bytes. To access this we will need to obtain the :class:`~renderdoc.ReplayController` which controls RenderDoc's underlying analysis.
+Lastly we'll go a step further and fetch the buffer data (:meth:`~riderduck.ReplayController.GetBufferData`) ourselves to print the first 8 bytes. To access this we will need to obtain the :class:`~riderduck.ReplayController` which controls RiderDuck's underlying analysis.
 
-For convenience we will fetch a blocking version (:meth:`~qrenderdoc.CaptureContext.GetBlockingController`) that stalls the python script and executes the given command. If this code ran in a UI extension that could cause the UI to become unresponsive while the buffer data is fetched so this work could be done on a thread instead - see :ref:`pythreading`.
+For convenience we will fetch a blocking version (:meth:`~qriderduck.CaptureContext.GetBlockingController`) that stalls the python script and executes the given command. If this code ran in a UI extension that could cause the UI to become unresponsive while the buffer data is fetched so this work could be done on a thread instead - see :ref:`pythreading`.
 
 .. note::
-    As with most data retrieved from RenderDoc, this buffer data is relative to the :ref:`current event <currentevent>` - the same as if a buffer viewer is opened in the UI. Changing to a different current event may mean different data is fetched and printed.
+    As with most data retrieved from RiderDuck, this buffer data is relative to the :ref:`current event <currentevent>` - the same as if a buffer viewer is opened in the UI. Changing to a different current event may mean different data is fetched and printed.
 
 With the replay controller we can request a given byte range by its offset and length. If we wanted to get the whole buffer we could specify a length of 0. This is returned as a python ``bytes`` object which encapsulates a raw byte sequence, and ``struct.unpack_from`` is a python function that interprets bytes into values - see the `python documentation <https://docs.python.org/3/library/struct.html>`_ for how to write format strings to pull out floats and different byte-width values.
 
 .. highlight:: python
 .. code:: python
 
-    controller = pyrenderdoc.GetBlockingController()
+    controller = pyriderduck.GetBlockingController()
 
     data_bytes = controller.GetBufferData(mybuf, 0, 8)
 

@@ -1,6 +1,6 @@
 from typing import List
 
-import renderdoc as rd
+import riderduck as rd
 import rdtest
 
 NUM_TRIANGLES_RED = 16

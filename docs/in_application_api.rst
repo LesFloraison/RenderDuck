@@ -1,59 +1,59 @@
 In-application API
 ==================
 
-Reference for RenderDoc in-application API version 1.7.0. This API is not necessary to use RenderDoc by default, but if you would like more control or custom triggering of captures this API can provide the mechanism to do so.
+Reference for RiderDuck in-application API version 1.7.0. This API is not necessary to use RiderDuck by default, but if you would like more control or custom triggering of captures this API can provide the mechanism to do so.
 
-It is recommended to use the latest API header - but be aware that if you request a newer API version than that supported by the RenderDoc you are using it will be unavailable. All RenderDoc builds supporting this API ship the header ``renderdoc_app.h`` in their root directory.
+It is recommended to use the latest API header - but be aware that if you request a newer API version than that supported by the RiderDuck you are using it will be unavailable. All RiderDuck builds supporting this API ship the header ``riderduck_app.h`` in their root directory.
 
-This page describes the RenderDoc API exposed to applications being captured, both in overall organisation as well as a specific reference on each function.
+This page describes the RiderDuck API exposed to applications being captured, both in overall organisation as well as a specific reference on each function.
 
 Accessing API
 -------------
 
-To begin using the API you need to fetch the :cpp:func:`RENDERDOC_GetAPI` function which is the only directly-exported function. You should never link against RenderDoc's library as it's intended to be injected at runtime by the RenderDoc UI, instead you will load the library at runtime. The header does not declare :cpp:func:`RENDERDOC_GetAPI`, it declares a function pointer typedef ``pRENDERDOC_GetAPI`` that you can use.
+To begin using the API you need to fetch the :cpp:func:`RIDERDUCK_GetAPI` function which is the only directly-exported function. You should never link against RiderDuck's library as it's intended to be injected at runtime by the RiderDuck UI, instead you will load the library at runtime. The header does not declare :cpp:func:`RIDERDUCK_GetAPI`, it declares a function pointer typedef ``pRIDERDUCK_GetAPI`` that you can use.
 
-The recommended way to access the RenderDoc API is to passively check if the module is loaded, and use the API if it is. This lets you continue to use RenderDoc entirely as normal, launching your program through the UI, but you can access additional functionality to e.g. trigger captures at custom times. When your program is launched on its own it will see that the RenderDoc module is not present and safely fall back to not using RenderDoc's API.
+The recommended way to access the RiderDuck API is to passively check if the module is loaded, and use the API if it is. This lets you continue to use RiderDuck entirely as normal, launching your program through the UI, but you can access additional functionality to e.g. trigger captures at custom times. When your program is launched on its own it will see that the RiderDuck module is not present and safely fall back to not using RiderDuck's API.
 
-To do this you'll use your platforms dynamic library functions to see if the library is open already - e.g. ``GetModuleHandle`` on Windows, or ``dlopen`` with the ``RTLD_NOW | RTLD_NOLOAD`` flags if available on \*nix systems. On most platforms you can just search for the module name - ``renderdoc.dll`` on Windows, or ``librenderdoc.so`` on Linux, or ``libVkLayer_GLES_RenderDoc.so`` on Android. That way you don't need to know the path to where RenderDoc is running from. This will vary by platform however so consult your platform's OS documentation.
+To do this you'll use your platforms dynamic library functions to see if the library is open already - e.g. ``GetModuleHandle`` on Windows, or ``dlopen`` with the ``RTLD_NOW | RTLD_NOLOAD`` flags if available on \*nix systems. On most platforms you can just search for the module name - ``riderduck.dll`` on Windows, or ``libriderduck.so`` on Linux, or ``libVkLayer_GLES_RiderDuck.so`` on Android. That way you don't need to know the path to where RiderDuck is running from. This will vary by platform however so consult your platform's OS documentation.
 
-One you have a library handle you can use ``GetProcAddress`` or ``dlsym`` to fetch the ``RENDERDOC_GetAPI`` function using the typedef above.
+One you have a library handle you can use ``GetProcAddress`` or ``dlsym`` to fetch the ``RIDERDUCK_GetAPI`` function using the typedef above.
 
-.. cpp:function:: int RENDERDOC_GetAPI(RENDERDOC_Version version, void **outAPIPointers)
+.. cpp:function:: int RIDERDUCK_GetAPI(RIDERDUCK_Version version, void **outAPIPointers)
 
-    This function is the only entry point actually exported from the RenderDoc module. You call this function with the desired API version, and pass it the address of a pointer to the appropriate struct type. If successful, RenderDoc will set the pointer to point to a struct containing the function pointers for the API functions (detailed below) and return 1.
+    This function is the only entry point actually exported from the RiderDuck module. You call this function with the desired API version, and pass it the address of a pointer to the appropriate struct type. If successful, RiderDuck will set the pointer to point to a struct containing the function pointers for the API functions (detailed below) and return 1.
 
     Note that version numbers follow `semantic versioning <http://semver.org>`_ which means the implementation returned may have a higher minor and/or patch version than requested.
 
-    :param RENDERDOC_Version version: is the version number of the API for which you want the interface struct.
-    :param void** outAPIPointers: will be filled with the address of the API's function pointer struct, if supported. E.g. if ``eRENDERDOC_API_Version_1_1_1`` is requested, ``outAPIPointers`` will be filled with ``RENDERDOC_API_1_1_1*`` or any newer version that is compatible with API 1.1.1, but nothing lower.
+    :param RIDERDUCK_Version version: is the version number of the API for which you want the interface struct.
+    :param void** outAPIPointers: will be filled with the address of the API's function pointer struct, if supported. E.g. if ``eRIDERDUCK_API_Version_1_1_1`` is requested, ``outAPIPointers`` will be filled with ``RIDERDUCK_API_1_1_1*`` or any newer version that is compatible with API 1.1.1, but nothing lower.
     :return: The function returns 1 if the API version is valid and available, and the struct pointer is filled. The function returns 0 if the API version is invalid or not supported, or the pointer parameter is invalid.
 
-.. _renderdoc-api-example:
+.. _riderduck-api-example:
 
 Example code:
 
 .. highlight:: c++
 .. code:: c++
 
-    #include "renderdoc_app.h"
+    #include "riderduck_app.h"
 
-    RENDERDOC_API_1_1_2 *rdoc_api = NULL;
+    RIDERDUCK_API_1_1_2 *rdoc_api = NULL;
 
     // At init, on windows
-    if(HMODULE mod = GetModuleHandleA("renderdoc.dll"))
+    if(HMODULE mod = GetModuleHandleA("riderduck.dll"))
     {
-        pRENDERDOC_GetAPI RENDERDOC_GetAPI =
-            (pRENDERDOC_GetAPI)GetProcAddress(mod, "RENDERDOC_GetAPI");
-        int ret = RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_1_2, (void **)&rdoc_api);
+        pRIDERDUCK_GetAPI RIDERDUCK_GetAPI =
+            (pRIDERDUCK_GetAPI)GetProcAddress(mod, "RIDERDUCK_GetAPI");
+        int ret = RIDERDUCK_GetAPI(eRIDERDUCK_API_Version_1_1_2, (void **)&rdoc_api);
         assert(ret == 1);
     }
 
     // At init, on linux/android.
-    // For android replace librenderdoc.so with libVkLayer_GLES_RenderDoc.so
-    if(void *mod = dlopen("librenderdoc.so", RTLD_NOW | RTLD_NOLOAD))
+    // For android replace libriderduck.so with libVkLayer_GLES_RiderDuck.so
+    if(void *mod = dlopen("libriderduck.so", RTLD_NOW | RTLD_NOLOAD))
     {
-        pRENDERDOC_GetAPI RENDERDOC_GetAPI = (pRENDERDOC_GetAPI)dlsym(mod, "RENDERDOC_GetAPI");
-        int ret = RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_1_2, (void **)&rdoc_api);
+        pRIDERDUCK_GetAPI RIDERDUCK_GetAPI = (pRIDERDUCK_GetAPI)dlsym(mod, "RIDERDUCK_GetAPI");
+        int ret = RIDERDUCK_GetAPI(eRIDERDUCK_API_Version_1_1_2, (void **)&rdoc_api);
         assert(ret == 1);
     }
 
@@ -71,9 +71,9 @@ Example code:
 API versioning
 --------------
 
-.. cpp:enum:: RENDERDOC_Version
+.. cpp:enum:: RIDERDUCK_Version
 
-    This enum defines the versions of this API, if you have a new header it may define API versions newer than the version of RenderDoc you are running.
+    This enum defines the versions of this API, if you have a new header it may define API versions newer than the version of RiderDuck you are running.
     
     Version numbers follow `semantic versioning <http://semver.org>`_ which means the implementation returned may have a higher minor and/or patch version than requested: New patch versions are identical and backwards compatible in functionality. New minor versions add new functionality in a backwards compatible way.
 
@@ -91,43 +91,43 @@ API versioning
 Controlling captures
 --------------------
 
-The most common use of the in-application API is to control captures by starting and stopping them at will. This can be done on any API and can use any logic the application wishes to decide what region of work to capture. Using this API is independent of any captures triggered by hotkeys using RenderDoc's normal process of capturing between two presents on a given window.
+The most common use of the in-application API is to control captures by starting and stopping them at will. This can be done on any API and can use any logic the application wishes to decide what region of work to capture. Using this API is independent of any captures triggered by hotkeys using RiderDuck's normal process of capturing between two presents on a given window.
 
-In these functions you can specify where to capture you can specify an API-specific :cpp:type:`device object <RENDERDOC_DevicePointer>` in case you have multiple APIs or instances of an API in your program, and you can also identify a window for the purposes of the preview thumbnail using a platform-specific :cpp:type:`window handle <RENDERDOC_WindowHandle>`.
+In these functions you can specify where to capture you can specify an API-specific :cpp:type:`device object <RIDERDUCK_DevicePointer>` in case you have multiple APIs or instances of an API in your program, and you can also identify a window for the purposes of the preview thumbnail using a platform-specific :cpp:type:`window handle <RIDERDUCK_WindowHandle>`.
 
-It is also possible to pass ``NULL`` for one or both of the device and the window parameters, in which case RenderDoc picks an arbitrary valid device and window that matches. In most cases if you are only using one API and you have at most one window, there is only one choice so the parameters can safely be left as ``NULL``.
+It is also possible to pass ``NULL`` for one or both of the device and the window parameters, in which case RiderDuck picks an arbitrary valid device and window that matches. In most cases if you are only using one API and you have at most one window, there is only one choice so the parameters can safely be left as ``NULL``.
 
-.. cpp:type:: void *RENDERDOC_DevicePointer
+.. cpp:type:: void *RIDERDUCK_DevicePointer
 
-    ``RENDERDOC_DevicePointer`` is a typedef to ``void *``. The contents of it are API specific:
+    ``RIDERDUCK_DevicePointer`` is a typedef to ``void *``. The contents of it are API specific:
 
     * For D3D11 it must be the ``ID3D11Device`` device object.
     * For D3D12 it must be the ``ID3D12Device`` device object.
     * For OpenGL it must be the ``HGLRC``, ``GLXContext``, or ``EGLContext`` context object.
     * For OpenGLES it must be the ``EGLContext`` context object.
-    * For Vulkan it must be the dispatch table pointer within the ``VkInstance``. This is a pointer-sized value at the location pointed to by the ``VkInstance``. NOTE - this is not the actual ``VkInstance`` pointer itself. You can use the ``RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE()`` helper macro defined in the renderdoc header to obtain this pointer from any VkInstance.
+    * For Vulkan it must be the dispatch table pointer within the ``VkInstance``. This is a pointer-sized value at the location pointed to by the ``VkInstance``. NOTE - this is not the actual ``VkInstance`` pointer itself. You can use the ``RIDERDUCK_DEVICEPOINTER_FROM_VKINSTANCE()`` helper macro defined in the riderduck header to obtain this pointer from any VkInstance.
 
     Passing ``NULL`` for the device pointer indicates that there is only one graphics API in use so it will be chosen by default. If there are multiple APIs in use, one will be picked at random and this may lead to unexpected or undefined behaviour.
 
-.. cpp:type:: void *RENDERDOC_WindowHandle
+.. cpp:type:: void *RIDERDUCK_WindowHandle
 
-    ``RENDERDOC_WindowHandle`` is a typedef to ``void *``. It is the platform specific Windows ``HWND``, Xcb ``xcb_window_t``, Xlib ``Window`` / ``Drawable``, Wayland ``wl_surface*``, or Android ``ANativeWindow*``.
+    ``RIDERDUCK_WindowHandle`` is a typedef to ``void *``. It is the platform specific Windows ``HWND``, Xcb ``xcb_window_t``, Xlib ``Window`` / ``Drawable``, Wayland ``wl_surface*``, or Android ``ANativeWindow*``.
 
     Passing ``NULL`` for the window indicates that no specific window is needed or that the application is headless with no windows. The thumbnail preview may be taken arbitrarily e.g. the last window presented if there is one.
 
-.. cpp:function:: void StartFrameCapture(RENDERDOC_DevicePointer device, RENDERDOC_WindowHandle wndHandle)
+.. cpp:function:: void StartFrameCapture(RIDERDUCK_DevicePointer device, RIDERDUCK_WindowHandle wndHandle)
 
     This function will immediately begin a capture for the specified device/window combination.
 
-    :param RENDERDOC_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RENDERDOC_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
-    :param RENDERDOC_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RENDERDOC_WindowHandle>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RIDERDUCK_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RIDERDUCK_WindowHandle>` that will be set active. May be ``NULL`` to wildcard match.
 
-.. cpp:function:: uint32_t EndFrameCapture(RENDERDOC_DevicePointer device, RENDERDOC_WindowHandle wndHandle)
+.. cpp:function:: uint32_t EndFrameCapture(RIDERDUCK_DevicePointer device, RIDERDUCK_WindowHandle wndHandle)
 
     This function will immediately end an active capture for the specified device/window combination.
 
-    :param RENDERDOC_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RENDERDOC_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
-    :param RENDERDOC_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RENDERDOC_WindowHandle>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RIDERDUCK_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RIDERDUCK_WindowHandle>` that will be set active. May be ``NULL`` to wildcard match.
 
     :return: Returns ``1`` if the capture succeeded, and 0 if there was an error capturing.
 
@@ -158,19 +158,19 @@ It is also possible to pass ``NULL`` for one or both of the device and the windo
 
     :return: Returns ``1`` if the frame is currently capturing, or ``0`` otherwise.
 
-.. cpp:function:: void SetActiveWindow(RENDERDOC_DevicePointer device, RENDERDOC_WindowHandle wndHandle)
+.. cpp:function:: void SetActiveWindow(RIDERDUCK_DevicePointer device, RIDERDUCK_WindowHandle wndHandle)
 
     This function will explicitly set which window is considered active. The active window is the one that will be captured when the keybind to trigger a capture is pressed.
 
-    :param RENDERDOC_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RENDERDOC_DevicePointer>` that will be set active. Must be valid.
-    :param RENDERDOC_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RENDERDOC_WindowHandle>` that will be set active. Must be valid.
+    :param RIDERDUCK_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RIDERDUCK_DevicePointer>` that will be set active. Must be valid.
+    :param RIDERDUCK_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RIDERDUCK_WindowHandle>` that will be set active. Must be valid.
 
-.. cpp:function:: uint32_t DiscardFrameCapture(RENDERDOC_DevicePointer device, RENDERDOC_WindowHandle wndHandle)
+.. cpp:function:: uint32_t DiscardFrameCapture(RIDERDUCK_DevicePointer device, RIDERDUCK_WindowHandle wndHandle)
 
     This function is similar to :cpp:func:`EndFrameCapture` but the capture contents will be discarded immediately, and not processed and written to disk. This will be more efficient than :cpp:func:`EndFrameCapture` if the frame capture is not needed.
 
-    :param RENDERDOC_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RENDERDOC_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
-    :param RENDERDOC_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RENDERDOC_WindowHandle>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RIDERDUCK_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_WindowHandle wndHandle: is a handle to the platform :cpp:type:`window handle <RIDERDUCK_WindowHandle>` that will be set active. May be ``NULL`` to wildcard match.
 
     :return: Returns ``1`` if the capture was discarded, and 0 if there was an error or no capture was in progress.
 
@@ -184,81 +184,81 @@ It is also possible to pass ``NULL`` for one or both of the device and the windo
 Capture options
 ---------------
 
-.. cpp:function:: int SetCaptureOptionU32(RENDERDOC_CaptureOption opt, uint32_t val)
+.. cpp:function:: int SetCaptureOptionU32(RIDERDUCK_CaptureOption opt, uint32_t val)
 
     Set one of the options for tweaking some behaviours of capturing. Note that each option only takes effect from after it is set - so it is advised to set these options as early as possible, ideally before any graphics API has been initialised.
 
-    :param RENDERDOC_CaptureOption opt: specifies which capture option should be set.
+    :param RIDERDUCK_CaptureOption opt: specifies which capture option should be set.
     :param uint32_t val: the unsigned integer value to set for the above option.
-    :return: The function returns 1 if the option is valid, and the value set on the option is within valid ranges. The function returns 0 if the option is not a :cpp:enum:`RENDERDOC_CaptureOption` enum, or the value is not valid for the option.
+    :return: The function returns 1 if the option is valid, and the value set on the option is within valid ranges. The function returns 0 if the option is not a :cpp:enum:`RIDERDUCK_CaptureOption` enum, or the value is not valid for the option.
 
-.. cpp:function:: int SetCaptureOptionF32(RENDERDOC_CaptureOption opt, float val)
+.. cpp:function:: int SetCaptureOptionF32(RIDERDUCK_CaptureOption opt, float val)
 
     Set one of the options for tweaking some behaviours of capturing. Note that each option only takes effect from after it is set - so it is advised to set these options as early as possible, ideally before any graphics API has been initialised..
 
-    :param RENDERDOC_CaptureOption opt: specifies which capture option should be set.
+    :param RIDERDUCK_CaptureOption opt: specifies which capture option should be set.
     :param float val: the floating point value to set for the above option.
-    :return: The function returns 1 if the option is valid, and the value set on the option is within valid ranges. The function returns 0 if the option is not a :cpp:enum:`RENDERDOC_CaptureOption` enum, or the value is not valid for the option.
+    :return: The function returns 1 if the option is valid, and the value set on the option is within valid ranges. The function returns 0 if the option is not a :cpp:enum:`RIDERDUCK_CaptureOption` enum, or the value is not valid for the option.
 
-.. cpp:function:: uint32_t GetCaptureOptionU32(RENDERDOC_CaptureOption opt)
+.. cpp:function:: uint32_t GetCaptureOptionU32(RIDERDUCK_CaptureOption opt)
 
     Gets the current value of one of the different options listed above in :cpp:func:`SetCaptureOptionU32`.
 
-    :param RENDERDOC_CaptureOption opt: specifies which capture option should be retrieved.
-    :return: The function returns the value of the capture option, if the option is a valid :cpp:enum:`RENDERDOC_CaptureOption` enum. Otherwise returns ``0xffffffff``.
+    :param RIDERDUCK_CaptureOption opt: specifies which capture option should be retrieved.
+    :return: The function returns the value of the capture option, if the option is a valid :cpp:enum:`RIDERDUCK_CaptureOption` enum. Otherwise returns ``0xffffffff``.
 
-.. cpp:function:: float GetCaptureOptionF32(RENDERDOC_CaptureOption opt)
+.. cpp:function:: float GetCaptureOptionF32(RIDERDUCK_CaptureOption opt)
 
     Gets the current value of one of the different options listed above in :cpp:func:`SetCaptureOptionF32`.
 
-    :param RENDERDOC_CaptureOption opt: specifies which capture option should be retrieved.
-    :return: The function returns the value of the capture option, if the option is a valid :cpp:enum:`RENDERDOC_CaptureOption` enum. Otherwise returns `-FLT_MAX`.
+    :param RIDERDUCK_CaptureOption opt: specifies which capture option should be retrieved.
+    :return: The function returns the value of the capture option, if the option is a valid :cpp:enum:`RIDERDUCK_CaptureOption` enum. Otherwise returns `-FLT_MAX`.
 
-.. cpp:enum:: RENDERDOC_CaptureOption
+.. cpp:enum:: RIDERDUCK_CaptureOption
 
     Many values in this enum correspond to options in the :doc:`window/capture_attach` window, so more documentation about their meaning can be found there. Some values here are only available programmatically through this API.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_AllowVSync
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_AllowVSync
 
     specifies whether the application is allowed to enable vsync. Default is on.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_AllowFullscreen
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_AllowFullscreen
 
     specifies whether the application is allowed to enter exclusive fullscreen. Default is on.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_APIValidation
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_APIValidation
 
     specifies whether (where possible) API-specific debugging is enabled. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_CaptureCallstacks
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_CaptureCallstacks
 
     specifies whether each API call should save a callstack. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_CaptureCallstacksOnlyActions
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_CaptureCallstacksOnlyActions
 
     specifies whether - if ``CaptureCallstacks`` is enabled - callstacks are only saved on actions. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_DelayForDebugger
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_DelayForDebugger
 
     specifies a delay in seconds after launching a process to pause, to allow debuggers to attach. This will only apply to child processes since the delay happens at process startup. Default is 0.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_VerifyBufferWrites
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_VerifyBufferWrites
 
     specifies whether any mapped memory updates should be bounds-checked for overruns, and uninitialised buffers are initialised to ``0xdddddddd`` to catch use of uninitialised data. Only supported on D3D11 and OpenGL. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_HookIntoChildren
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_HookIntoChildren
 
     specifies whether child processes launched by the initial application should be hooked as well - commonly if a launcher process is needed to run the application. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_RefAllResources
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_RefAllResources
 
     specifies whether all live resources at the time of capture should be included in the capture, even if they are not referenced by the frame. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_CaptureAllCmdLists
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_CaptureAllCmdLists
 
     specifies whether all command lists should be captured on D3D11 where multithreaded submission is not optimal, rather than only capturing those recorded after frame capture begins. Default is off.
 
-.. cpp:enumerator:: RENDERDOC_CaptureOption::eRENDERDOC_Option_DebugOutputMute
+.. cpp:enumerator:: RIDERDUCK_CaptureOption::eRIDERDUCK_Option_DebugOutputMute
 
     specifies whether to mute any API debug output messages when ``APIValidation`` is enabled, and not pass them along to the application. Default is on.
 
@@ -308,88 +308,88 @@ Capture options
 Changing Keybinds
 -----------------
 
-.. cpp:function:: void SetFocusToggleKeys(RENDERDOC_InputButton *keys, int num)
+.. cpp:function:: void SetFocusToggleKeys(RIDERDUCK_InputButton *keys, int num)
 
     This function changes the key bindings in-application for changing the focussed window.
 
-    :param RENDERDOC_InputButton* keys: lists the keys to bind. If this parameter is ``NULL``, ``num`` must be 0.
+    :param RIDERDUCK_InputButton* keys: lists the keys to bind. If this parameter is ``NULL``, ``num`` must be 0.
     :param int num: specifies the number of keys in the ``keys`` array. If 0, the keybinding is disabled.
 
-.. cpp:function:: void SetCaptureKeys(RENDERDOC_InputButton *keys, int num)
+.. cpp:function:: void SetCaptureKeys(RIDERDUCK_InputButton *keys, int num)
 
     This function changes the key bindings in-application for triggering a capture on the current window.
 
-    :param RENDERDOC_InputButton* keys: lists the keys to bind. If this parameter is ``NULL``, ``num`` must be 0.
+    :param RIDERDUCK_InputButton* keys: lists the keys to bind. If this parameter is ``NULL``, ``num`` must be 0.
     :param int num: specifies the number of keys in the ``keys`` array. If 0, the keybinding is disabled.
 
-.. cpp:enum:: RENDERDOC_InputButton
+.. cpp:enum:: RIDERDUCK_InputButton
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_0
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_0
 
-    ``eRENDERDOC_Key_0`` to ``eRENDERDOC_Key_9`` are the number keys. The values of these match ASCII for '0' .. '9'.
+    ``eRIDERDUCK_Key_0`` to ``eRIDERDUCK_Key_9`` are the number keys. The values of these match ASCII for '0' .. '9'.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_A
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_A
 
-    ``eRENDERDOC_Key_A`` to ``eRENDERDOC_Key_Z`` are the letter keys. The values of these match ASCII for 'A' .. 'Z'.
+    ``eRIDERDUCK_Key_A`` to ``eRIDERDUCK_Key_Z`` are the letter keys. The values of these match ASCII for 'A' .. 'Z'.
 
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Divide
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Divide
 
     is the Divide key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Multiply
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Multiply
 
     is the Multiply key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Subtract
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Subtract
 
     is the Subtract key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Plus
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Plus
 
     is the Plus key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_F1
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_F1
 
-    ``eRENDERDOC_Key_F1`` to ``eRENDERDOC_Key_F12`` are the function keys.
+    ``eRIDERDUCK_Key_F1`` to ``eRIDERDUCK_Key_F12`` are the function keys.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Home
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Home
 
     is the Home key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_End
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_End
 
     is the End key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Insert
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Insert
 
     is the Insert key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Delete
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Delete
 
     is the Delete key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_PageUp
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_PageUp
 
     is the PageUp key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_PageDn
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_PageDn
 
     is the PageDn key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Backspace
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Backspace
 
     is the Backspace key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Tab
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Tab
 
     is the Tab key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_PrtScrn
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_PrtScrn
 
     is the PrtScrn key.
 
-.. cpp:enumerator:: RENDERDOC_InputButton::eRENDERDOC_Key_Pause
+.. cpp:enumerator:: RIDERDUCK_InputButton::eRIDERDUCK_Key_Pause
 
     is the Pause key.
 
@@ -400,7 +400,7 @@ Configuring overlay
 
     This function returns the current mask which determines what sections of the overlay render on each window.
 
-    :return: A mask containing bits from :cpp:enum:`RENDERDOC_OverlayBits`.
+    :return: A mask containing bits from :cpp:enum:`RIDERDUCK_OverlayBits`.
 
 .. cpp:function:: void MaskOverlayBits(uint32_t And, uint32_t Or)
 
@@ -409,33 +409,33 @@ Configuring overlay
     :param uint32_t And: is a 32-bit value that will be combined using binary AND with the mask first, to remove bits.
     :param uint32_t Or: is a 32-bit value that will be combined using binary OR with the mask second, to add bits.
 
-.. cpp:enum:: RENDERDOC_OverlayBits
+.. cpp:enum:: RIDERDUCK_OverlayBits
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_Enabled
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_Enabled
 
     is an overall enable/disable bit. If this is disabled, no overlay renders.
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_FrameRate
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_FrameRate
 
     shows the average, min and max frame time in milliseconds, and the average framerate.
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_FrameNumber
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_FrameNumber
 
     shows the current frame number, as counted by the number of presents.
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_CaptureList
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_CaptureList
 
     shows how many total captures have been made, and a list of captured frames in the last few seconds.
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_Default
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_Default
 
     is the default set of bits, which is the value of the mask at startup.
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_All
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_All
 
     is equal to ``~0U`` so all bits are enabled.
 
-.. cpp:enumerator:: RENDERDOC_OverlayBits::eRENDERDOC_Overlay_None
+.. cpp:enumerator:: RIDERDUCK_OverlayBits::eRIDERDUCK_Overlay_None
 
     is equal to ``0`` so all bits are disabled.
 
@@ -444,7 +444,7 @@ Shutdown
 
 .. cpp:function:: void RemoveHooks()
 
-    This function will attempt to remove RenderDoc and its hooks from the target process. It must be called as early as possible in the process, and will have undefined results if any graphics API functions have been called.
+    This function will attempt to remove RiderDuck and its hooks from the target process. It must be called as early as possible in the process, and will have undefined results if any graphics API functions have been called.
 
     .. important::
 
@@ -456,7 +456,7 @@ Shutdown
 
 .. cpp:function:: void UnloadCrashHandler()
 
-    This function will remove RenderDoc's crash handler from the target process. If you have your own crash handler that you want to handle any exceptions, RenderDoc's handler could interfere so it can be disabled.
+    This function will remove RiderDuck's crash handler from the target process. If you have your own crash handler that you want to handle any exceptions, RiderDuck's handler could interfere so it can be disabled.
 
 Querying state
 --------------
@@ -486,9 +486,9 @@ The path follows the template set in :cpp:func:`SetCaptureFilePathTemplate` so i
 
 .. cpp:function:: uint32_t IsTargetControlConnected()
 
-    This function returns a value to indicate whether the RenderDoc UI is currently connected to the current process.
+    This function returns a value to indicate whether the RiderDuck UI is currently connected to the current process.
 
-    :return: Returns ``1`` if the RenderDoc UI is currently connected, or ``0`` otherwise.
+    :return: Returns ``1`` if the RiderDuck UI is currently connected, or ``0`` otherwise.
 
     .. note::
 
@@ -499,7 +499,7 @@ UI integration
 
 .. cpp:function:: uint32_t LaunchReplayUI(uint32_t connectTargetControl, const char *cmdline)
 
-    This function will determine the closest matching replay UI executable for the current RenderDoc module and launch it.
+    This function will determine the closest matching replay UI executable for the current RiderDuck module and launch it.
 
     :param uint32_t connectTargetControl: should be set to 1 if the UI should immediately connect to the application.
     :param const char* cmdline: is an optional UTF-8 null-terminated string to be appended to the command line, e.g. a capture filename. If this parameter is NULL, the command line will be unmodified.
@@ -522,18 +522,18 @@ Custom annotations
 
 This functionality was all added in API version 1.7.0
 
-.. cpp:function:: uint32_t SetObjectAnnotation(RENDERDOC_DevicePointer device, void* object, const char *key, RENDERDOC_AnnotationType valueType, uint32_t valueVectorWidth, const RENDERDOC_AnnotationValue* value)
+.. cpp:function:: uint32_t SetObjectAnnotation(RIDERDUCK_DevicePointer device, void* object, const char *key, RIDERDUCK_AnnotationType valueType, uint32_t valueVectorWidth, const RIDERDUCK_AnnotationValue* value)
 
     This function allows associating custom rich annotations with API objects. These annotations can be examined in the :doc:`window/resource_inspector`.
     
     See the :doc:`window/annotation_viewer` documentation for more detailed information on the annotation system.
 
-    :param RENDERDOC_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RENDERDOC_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RIDERDUCK_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
     :param void* object: is a handle to the API object that will be annotated. Must not be ``NULL``.
     :param const char* key: is a dot separated path for the annotation to update. Must not be ``NULL`` or empty.
-    :param RENDERDOC_AnnotationType valueType: is the type of value to set, including basic scalar types as well as strings and API objects.
+    :param RIDERDUCK_AnnotationType valueType: is the type of value to set, including basic scalar types as well as strings and API objects.
     :param uint32_t valueVectorWidth: is the vector width of the value to set, or 0 for scalars. Must be no greater than 4.
-    :param const RENDERDOC_AnnotationValue* value: is a pointer to the value itself.
+    :param const RIDERDUCK_AnnotationValue* value: is a pointer to the value itself.
 
     :return: Returns ``0`` if the annotation was successfully set.
 
@@ -543,164 +543,164 @@ This functionality was all added in API version 1.7.0
 
        Returns ``3`` if the call is ill-formed or invalid e.g. empty is specified with a value pointer, or non-empty is specified with a NULL value pointer.
 
-    Deleting an annotation can be done by setting a value with ``valueType`` equal to ``eRENDERDOC_Empty`` and ``value`` equal to ``NULL``. This deletes the annotation at the specific key, as well as any children of that key.
+    Deleting an annotation can be done by setting a value with ``valueType`` equal to ``eRIDERDUCK_Empty`` and ``value`` equal to ``NULL``. This deletes the annotation at the specific key, as well as any children of that key.
 
     You can set ``valueVectorWidth`` to 0 for single values, which is equivalent to setting 1. This is required for strings and API objects, which can't be vectors.
 
     .. note::
 
-        ``device`` can be set to ``NULL`` if there is only one graphics API in use, see :cpp:type:`RENDERDOC_DevicePointer`.
+        ``device`` can be set to ``NULL`` if there is only one graphics API in use, see :cpp:type:`RIDERDUCK_DevicePointer`.
 
-.. cpp:union:: RENDERDOC_AnnotationVectorValue
+.. cpp:union:: RIDERDUCK_AnnotationVectorValue
 
     A union with 4-wide vector members for the different scalar types. This does not include strings or API objects.
 
-.. cpp:member:: bool RENDERDOC_AnnotationVectorValue::boolean[4]
+.. cpp:member:: bool RIDERDUCK_AnnotationVectorValue::boolean[4]
 
     An array of 4 bool values.
 
-.. cpp:member:: int32_t RENDERDOC_AnnotationVectorValue::int32[4]
+.. cpp:member:: int32_t RIDERDUCK_AnnotationVectorValue::int32[4]
 
     An array of 4 32-bit signed integer values.
 
-.. cpp:member:: int64_t RENDERDOC_AnnotationVectorValue::int64[4]
+.. cpp:member:: int64_t RIDERDUCK_AnnotationVectorValue::int64[4]
 
     An array of 4 64-bit signed integer values.
 
-.. cpp:member:: uint32_t RENDERDOC_AnnotationVectorValue::uint32[4]
+.. cpp:member:: uint32_t RIDERDUCK_AnnotationVectorValue::uint32[4]
 
     An array of 4 32-bit unsigned integer values.
 
-.. cpp:member:: uint64_t RENDERDOC_AnnotationVectorValue::uint64[4]
+.. cpp:member:: uint64_t RIDERDUCK_AnnotationVectorValue::uint64[4]
 
     An array of 4 64-bit unsigned integer values.
 
-.. cpp:member:: float RENDERDOC_AnnotationVectorValue::float32[4]
+.. cpp:member:: float RIDERDUCK_AnnotationVectorValue::float32[4]
 
     An array of 4 32-bit floating point values.
 
-.. cpp:member:: double RENDERDOC_AnnotationVectorValue::float64[4]
+.. cpp:member:: double RIDERDUCK_AnnotationVectorValue::float64[4]
 
     An array of 4 64-bit floating point values.
 
-.. cpp:union:: RENDERDOC_AnnotationValue
+.. cpp:union:: RIDERDUCK_AnnotationValue
 
     A union with different members for the different types of annotations that are possible. It includes scalar values, a vector member, a C style ``NULL``-terminated string and a ``void *`` for API objects.
 
     A helper structure ``RDAnnotationHelper`` is available in C++ which can create this in-line as a temporary object.
 
-.. cpp:member:: bool RENDERDOC_AnnotationValue::boolean
+.. cpp:member:: bool RIDERDUCK_AnnotationValue::boolean
 
     A bool value.
 
-.. cpp:member:: int32_t RENDERDOC_AnnotationValue::int32
+.. cpp:member:: int32_t RIDERDUCK_AnnotationValue::int32
 
     A 32-bit signed integer value.
 
-.. cpp:member:: int64_t RENDERDOC_AnnotationValue::int64
+.. cpp:member:: int64_t RIDERDUCK_AnnotationValue::int64
 
     A 64-bit signed integer value.
 
-.. cpp:member:: uint32_t RENDERDOC_AnnotationValue::uint32
+.. cpp:member:: uint32_t RIDERDUCK_AnnotationValue::uint32
 
     A 32-bit unsigned integer value.
 
-.. cpp:member:: uint64_t RENDERDOC_AnnotationValue::uint64
+.. cpp:member:: uint64_t RIDERDUCK_AnnotationValue::uint64
 
     A 64-bit unsigned integer value.
 
-.. cpp:member:: float RENDERDOC_AnnotationValue::float32
+.. cpp:member:: float RIDERDUCK_AnnotationValue::float32
 
     A 32-bit floating point value.
 
-.. cpp:member:: double RENDERDOC_AnnotationValue::float64
+.. cpp:member:: double RIDERDUCK_AnnotationValue::float64
 
     A 64-bit floating point value.
 
-.. cpp:member:: RENDERDOC_AnnotationVectorValue RENDERDOC_AnnotationValue::vector
+.. cpp:member:: RIDERDUCK_AnnotationVectorValue RIDERDUCK_AnnotationValue::vector
 
     A union containing a vector type - used for annotations that have a vector size greater than 1.
 
-.. cpp:member:: const char *RENDERDOC_AnnotationValue::string
+.. cpp:member:: const char *RIDERDUCK_AnnotationValue::string
 
     A ``NULL``-terminated UTF-8 string.
 
-.. cpp:member:: void *RENDERDOC_AnnotationValue::apiObject
+.. cpp:member:: void *RIDERDUCK_AnnotationValue::apiObject
 
-    A pointer to an API object handle. For most APIs this is directly the API handle itself, on OpenGL this should be a pointer to an instance of :cpp:struct:`RENDERDOC_GLResourceReference`.
+    A pointer to an API object handle. For most APIs this is directly the API handle itself, on OpenGL this should be a pointer to an instance of :cpp:struct:`RIDERDUCK_GLResourceReference`.
 
     .. warning::
 
-        For Vulkan, annotating ``VkInstance``, ``VkPhysicalDevice``, or ``VkDevice`` objects may encounter problems due to loader wrapping. To address this, you can use ``vkSetDebugUtilsObjectTagEXT`` to set a tag with the ``tagName`` set to ``RENDERDOC_APIObjectAnnotationHelper`` and the ``pTag`` set to the handle of the object itself. After doing that once RenderDoc will be able to recognise those handles.
+        For Vulkan, annotating ``VkInstance``, ``VkPhysicalDevice``, or ``VkDevice`` objects may encounter problems due to loader wrapping. To address this, you can use ``vkSetDebugUtilsObjectTagEXT`` to set a tag with the ``tagName`` set to ``RIDERDUCK_APIObjectAnnotationHelper`` and the ``pTag`` set to the handle of the object itself. After doing that once RiderDuck will be able to recognise those handles.
 
-.. cpp:struct:: RENDERDOC_GLResourceReference
+.. cpp:struct:: RIDERDUCK_GLResourceReference
 
     This struct refers to a GL object handle on the context that is *currently active* on the thread where this is called.
 
     A helper structure ``RDGLObjectHelper`` is available in C++ which can create this in-line as a temporary object.
 
-.. cpp:member:: uint32_t RENDERDOC_GLResourceReference::identifier
+.. cpp:member:: uint32_t RIDERDUCK_GLResourceReference::identifier
 
     This identifier must be the same ``GLenum`` enum as is passed to ``glObjectLabel``, e.g. ``GL_TEXTURE``.
 
-.. cpp:member:: uint32_t RENDERDOC_GLResourceReference::name
+.. cpp:member:: uint32_t RIDERDUCK_GLResourceReference::name
 
     This name must be the integer name of the object being referred to.
 
-.. cpp:enum:: RENDERDOC_AnnotationType
+.. cpp:enum:: RIDERDUCK_AnnotationType
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_Empty
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_Empty
 
-    ``eRENDERDOC_Empty`` is used to delete an annotation. All children are also deleted.
+    ``eRIDERDUCK_Empty`` is used to delete an annotation. All children are also deleted.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_Bool
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_Bool
 
-    ``eRENDERDOC_Bool`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::boolean` or :cpp:member:`RENDERDOC_AnnotationVectorValue::boolean` is valid.
+    ``eRIDERDUCK_Bool`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::boolean` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::boolean` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_Int32
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_Int32
 
-    ``eRENDERDOC_Int32`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::int32` or :cpp:member:`RENDERDOC_AnnotationVectorValue::int32` is valid.
+    ``eRIDERDUCK_Int32`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::int32` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::int32` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_UInt32
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_UInt32
 
-    ``eRENDERDOC_UInt32`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::uint32` or :cpp:member:`RENDERDOC_AnnotationVectorValue::uint32` is valid.
+    ``eRIDERDUCK_UInt32`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::uint32` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::uint32` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_Int64
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_Int64
 
-    ``eRENDERDOC_Int64`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::int64` or :cpp:member:`RENDERDOC_AnnotationVectorValue::int64` is valid.
+    ``eRIDERDUCK_Int64`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::int64` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::int64` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_UInt64
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_UInt64
 
-    ``eRENDERDOC_UInt64`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::uint64` or :cpp:member:`RENDERDOC_AnnotationVectorValue::uint64` is valid.
+    ``eRIDERDUCK_UInt64`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::uint64` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::uint64` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_Float
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_Float
 
-    ``eRENDERDOC_Float`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::float32` or :cpp:member:`RENDERDOC_AnnotationVectorValue::float32` is valid.
+    ``eRIDERDUCK_Float`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::float32` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::float32` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_Double
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_Double
 
-    ``eRENDERDOC_Double`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::float64` or :cpp:member:`RENDERDOC_AnnotationVectorValue::float64` is valid.
+    ``eRIDERDUCK_Double`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::float64` or :cpp:member:`RIDERDUCK_AnnotationVectorValue::float64` is valid.
 
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_String
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_String
 
-    ``eRENDERDOC_String`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::string` is valid.
+    ``eRIDERDUCK_String`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::string` is valid.
  
-.. cpp:enumerator:: RENDERDOC_AnnotationType::eRENDERDOC_APIObject
+.. cpp:enumerator:: RIDERDUCK_AnnotationType::eRIDERDUCK_APIObject
 
-    ``eRENDERDOC_APIObject`` indicates that :cpp:member:`RENDERDOC_AnnotationValue::apiObject` is valid.
+    ``eRIDERDUCK_APIObject`` indicates that :cpp:member:`RIDERDUCK_AnnotationValue::apiObject` is valid.
  
-.. cpp:function:: uint32_t SetCommandAnnotation(RENDERDOC_DevicePointer device, void* queueOrCommandBuffer, const char* key, RENDERDOC_AnnotationType valueType, uint32_t valueVectorWidth, const RENDERDOC_AnnotationValue* value)
+.. cpp:function:: uint32_t SetCommandAnnotation(RIDERDUCK_DevicePointer device, void* queueOrCommandBuffer, const char* key, RIDERDUCK_AnnotationType valueType, uint32_t valueVectorWidth, const RIDERDUCK_AnnotationValue* value)
 
     This function allows adding custom rich annotations to command streams. These annotations can be examined in the :doc:`window/annotation_viewer` which has more information on the annotation system.
 
     For more information see the page on the :doc:`../window/annotation_viewer`.
 
-    :param RENDERDOC_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RENDERDOC_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
+    :param RIDERDUCK_DevicePointer device: is a handle to the API :cpp:type:`'device' object <RIDERDUCK_DevicePointer>` that will be set active. May be ``NULL`` to wildcard match.
     :param void* queueOrCommandBuffer: is a handle to the API-specific command buffer or queue.
     :param const char* key: is a dot separated path for the annotation to update. Must not be ``NULL`` or empty.
-    :param RENDERDOC_AnnotationType valueType: is the type of value to set, including basic scalar types as well as strings and API objects.
+    :param RIDERDUCK_AnnotationType valueType: is the type of value to set, including basic scalar types as well as strings and API objects.
     :param uint32_t valueVectorWidth: is the vector width of the value to set, or 0 for scalars. Must be no greater than 4.
-    :param const RENDERDOC_AnnotationValue* value: is a pointer to the value itself.
+    :param const RIDERDUCK_AnnotationValue* value: is a pointer to the value itself.
 
     :return: Returns ``0`` if the annotation was successfully set.
 
@@ -710,7 +710,7 @@ This functionality was all added in API version 1.7.0
 
        Returns ``3`` if the call is ill-formed or invalid e.g. empty is specified with a value pointer, or non-empty is specified with a NULL value pointer.
 
-    Deleting an annotation can be done by setting a value with ``valueType`` equal to ``eRENDERDOC_Empty`` and ``value`` equal to ``NULL``. This deletes the annotation at the specific key, as well as any children of that key.
+    Deleting an annotation can be done by setting a value with ``valueType`` equal to ``eRIDERDUCK_Empty`` and ``value`` equal to ``NULL``. This deletes the annotation at the specific key, as well as any children of that key.
 
     You can set ``valueVectorWidth`` to 0 for single values, which is equivalent to setting 1. This is required for strings and API objects, which can't be vectors.
 
@@ -723,4 +723,4 @@ This functionality was all added in API version 1.7.0
 
     .. note::
 
-        ``device`` can be set to ``NULL`` if there is only one graphics API in use, see :cpp:type:`RENDERDOC_DevicePointer`.
+        ``device`` can be set to ``NULL`` if there is only one graphics API in use, see :cpp:type:`RIDERDUCK_DevicePointer`.

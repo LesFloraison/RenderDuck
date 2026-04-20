@@ -1,5 +1,5 @@
 import rdtest
-import renderdoc as rd
+import riderduck as rd
 
 
 class GL_Shader_Editing(rdtest.TestCase):

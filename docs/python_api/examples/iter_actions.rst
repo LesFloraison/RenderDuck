@@ -8,36 +8,36 @@ Actions include broadly anything that can modify memory - this includes draws an
 Beginning recursion of action tree
 ----------------------------------
 
-Actions are stored in a tree structure :class:`~renderdoc.ActionDescription`. Each action may have 0 or more children stored in :data:`~renderdoc.ActionDescription.children` and so we will walk this tree with a recursive function.
+Actions are stored in a tree structure :class:`~riderduck.ActionDescription`. Each action may have 0 or more children stored in :data:`~riderduck.ActionDescription.children` and so we will walk this tree with a recursive function.
 
-Each action also stores links to the :data:`~renderdoc.ActionDescription.previousAction`, :data:`~renderdoc.ActionDescription.nextAction`, and :data:`~renderdoc.ActionDescription.parent` actions but you should note that these may be ``None``. Previous and next actions are based on the linear :ref:`event ID <eventids>` and can be used for linearly walking events.
+Each action also stores links to the :data:`~riderduck.ActionDescription.previousAction`, :data:`~riderduck.ActionDescription.nextAction`, and :data:`~riderduck.ActionDescription.parent` actions but you should note that these may be ``None``. Previous and next actions are based on the linear :ref:`event ID <eventids>` and can be used for linearly walking events.
 
 .. tip::
-    The :class:`~qrenderdoc.EventBrowser` has some helpers for also fetching actions such as :meth:`~qrenderdoc.EventBrowser.GetActionForEID`.
+    The :class:`~qriderduck.EventBrowser` has some helpers for also fetching actions such as :meth:`~qriderduck.EventBrowser.GetActionForEID`.
 
-The root of this recursion starts appropriately with the root actions obtained with :meth:`~qrenderdoc.CaptureContext.CurRootActions` - the list of actions in a capture which have no parents. We will call our recursive function with this list and it returns a list of strings to print.
+The root of this recursion starts appropriately with the root actions obtained with :meth:`~qriderduck.CaptureContext.CurRootActions` - the list of actions in a capture which have no parents. We will call our recursive function with this list and it returns a list of strings to print.
 
 .. highlight:: python
 .. code:: python
 
-    for line in format_tree(pyrenderdoc.CurRootActions()):
+    for line in format_tree(pyriderduck.CurRootActions()):
         print(line)
 
 Recursing into marker regions
 -----------------------------
 
-Our function will receive a list of actions and process them. First we will define how we recurse, by checking :data:`~renderdoc.ActionDescription.flags`. These flags can be used to quickly check for the 'type' of action - and we look for :data:`~renderdoc.ActionFlags.PushMarker` or :data:`~renderdoc.ActionFlags.MultiAction`.
+Our function will receive a list of actions and process them. First we will define how we recurse, by checking :data:`~riderduck.ActionDescription.flags`. These flags can be used to quickly check for the 'type' of action - and we look for :data:`~riderduck.ActionFlags.PushMarker` or :data:`~riderduck.ActionFlags.MultiAction`.
 
 .. highlight:: python
 .. code:: python
 
     from typing import List
 
-    def format_tree(actions: List[renderdoc.ActionDescription]):
+    def format_tree(actions: List[riderduck.ActionDescription]):
         ret = []
 
         for a in actions:
-            ActionFlags = renderdoc.ActionFlags
+            ActionFlags = riderduck.ActionFlags
 
             if a.flags & (ActionFlags.PushMarker | ActionFlags.MultiAction):
                 ret.append(f"{a.customName}:")
@@ -46,7 +46,7 @@ Our function will receive a list of actions and process them. First we will defi
         return ret
 
 .. tip::
-    The import and use of ``typing.List`` is optional, python type annotations have no semantic meaning on the code, but they are useful to inform IDEs and RenderDoc's script editor of the type you expect for arguments and improve autocomplete. Without this, type checkers will not know the type of ``a`` in the loop and will not be able to provide autocomplete of its members.
+    The import and use of ``typing.List`` is optional, python type annotations have no semantic meaning on the code, but they are useful to inform IDEs and RiderDuck's script editor of the type you expect for arguments and improve autocomplete. Without this, type checkers will not know the type of ``a`` in the loop and will not be able to provide autocomplete of its members.
 
 This will look at each action, and whenever we encounter a marker region print the name of the marker region and then recursively call on the children with an indent. As we return a list of lines this makes it easy for us to have one indent level per level of recursion.
 
@@ -55,17 +55,17 @@ Counting other actions
 
 This will already form a complete recursion of the tree of markers and print them out, but we can also do more as we are walking through by counting the number of some other types of actions as we go.
 
-These can also be identified via the :class:`~renderdoc.ActionFlags` flags.
+These can also be identified via the :class:`~riderduck.ActionFlags` flags.
 
 .. highlight:: python
 .. code:: python
 
-    def format_tree(actions: List[renderdoc.ActionDescription]):
+    def format_tree(actions: List[riderduck.ActionDescription]):
         draws, dispatches, copies = 0, 0, 0
         ret = []
 
         for a in actions:
-            ActionFlags = renderdoc.ActionFlags
+            ActionFlags = riderduck.ActionFlags
 
             if a.flags & (ActionFlags.PushMarker | ActionFlags.MultiAction):
                 ...

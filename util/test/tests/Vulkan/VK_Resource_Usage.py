@@ -1,6 +1,6 @@
 from typing import Dict, List, Tuple
 
-import renderdoc as rd
+import riderduck as rd
 import rdtest
 
 class VK_Resource_Usage(rdtest.TestCase):

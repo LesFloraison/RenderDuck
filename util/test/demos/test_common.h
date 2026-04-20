@@ -44,7 +44,7 @@
 #include <string>
 #include <vector>
 
-#include "renderdoc_app.h"
+#include "riderduck_app.h"
 
 typedef uint8_t byte;
 
@@ -219,11 +219,11 @@ struct GraphicsTest
   int curFrame = -1;
 
   const char *demoName = "Unknown_Test";
-  const char *screenTitle = "RenderDoc test program";
+  const char *screenTitle = "RiderDuck test program";
 
   bool headless = false;
 
-  RENDERDOC_API_1_7_0 *rdoc = NULL;
+  RIDERDUCK_API_1_7_0 *rdoc = NULL;
 
   std::string tmpPath;
 

@@ -1,18 +1,18 @@
 # these imports are not strictly necessary, but are convenient
-import renderdoc
-import qrenderdoc
+import riderduck
+import qriderduck
 
 # this is here to give autocomplete when editing the example
 # in VS Code where it doesn't know about this global
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    pyrenderdoc = qrenderdoc.CaptureContext()
+    pyriderduck = qriderduck.CaptureContext()
 
-pyrenderdoc.ShowCaptureDialog()
-dialog = pyrenderdoc.GetCaptureDialog()
+pyriderduck.ShowCaptureDialog()
+dialog = pyriderduck.GetCaptureDialog()
 
-exe = pyrenderdoc.Extensions().OpenFileName("Find an executable", "", "*.exe")
+exe = pyriderduck.Extensions().OpenFileName("Find an executable", "", "*.exe")
 
 dialog.SetExecutableFilename(exe)
 
@@ -24,17 +24,17 @@ settings = dialog.Settings()
 print(settings.commandLine)
 
 # reset anything the user has changed to default
-settings.options = renderdoc.CaptureOptions()
+settings.options = riderduck.CaptureOptions()
 
 # enable callstack capture
 settings.options.captureCallstacks = True
 
 dialog.SetSettings(settings)
 
-opts = [qrenderdoc.DialogButton.Yes, qrenderdoc.DialogButton.No]
-go = pyrenderdoc.Extensions().QuestionDialog("Ready to Launch?", opts, "Final Check")
+opts = [qriderduck.DialogButton.Yes, qriderduck.DialogButton.No]
+go = pyriderduck.Extensions().QuestionDialog("Ready to Launch?", opts, "Final Check")
 
-if go == qrenderdoc.DialogButton.Yes:
+if go == qriderduck.DialogButton.Yes:
     conn = dialog.Launch()
 
     # don't allow the connection to close itself so we can expect that it will be valid
@@ -51,4 +51,4 @@ if go == qrenderdoc.DialogButton.Yes:
             print(f"{numcaps} captures have been made!")
 
     # wait a little bit, then call our callback to print the connection status
-    pyrenderdoc.DelayedCallback(5000, connected_cb)
+    pyriderduck.DelayedCallback(5000, connected_cb)

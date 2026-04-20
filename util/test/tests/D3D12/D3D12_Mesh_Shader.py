@@ -1,6 +1,6 @@
 from typing import Tuple
 
-import renderdoc as rd
+import riderduck as rd
 import rdtest
 
 class D3D12_Mesh_Shader(rdtest.TestCase):

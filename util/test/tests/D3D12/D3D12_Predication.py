@@ -1,6 +1,6 @@
 from typing import Callable, Tuple
 
-import renderdoc as rd
+import riderduck as rd
 import rdtest
 
 

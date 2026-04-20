@@ -1,7 +1,7 @@
 from typing import List
 
 import rdtest
-import renderdoc as rd
+import riderduck as rd
 
 
 class VK_Line_Raster(rdtest.TestCase):

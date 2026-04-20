@@ -7,7 +7,7 @@ class D3D12_Multi_Wait_Before_Signal(rdtest.TestCase):
         # TODO: Enable this if/when rdoc can reorder from the original submission
         # order, which blocks multiple queues with waits that get signalled by
         # later submissions to other queues.
-        return False, 'Renderdoc does not yet adequately reorder capture replay'
+        return False, 'Riderduck does not yet adequately reorder capture replay'
 
     def check_capture(self):
         draw_marker = self.find_action("Last draw")

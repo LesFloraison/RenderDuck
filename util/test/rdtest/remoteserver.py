@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 import subprocess
 from typing import Callable, List, Optional, Tuple
-import renderdoc as rd
+import riderduck as rd
 from . import util
 from .logging import log
 import os
@@ -43,7 +43,7 @@ class RemoteServer(ABC):
         pass
 
     @abstractmethod
-    def get_renderdoc_path(self) -> str:
+    def get_riderduck_path(self) -> str:
         pass
 
     @abstractmethod
@@ -104,7 +104,7 @@ class RemoteServer(ABC):
 
 class AndroidRemoteServer(RemoteServer):
     # Android app IDs for the server
-    ADRD_SERVER_APP64 = 'org.renderdoc.renderdoccmd.arm64'
+    ADRD_SERVER_APP64 = 'org.riderduck.riderduckcmd.arm64'
     CONNECTION_RETRY_COUNT = 3
 
     def __init__(self, device: Optional[str]):
@@ -241,8 +241,8 @@ class AndroidRemoteServer(RemoteServer):
                        check=True)
         return self._base_path + util.get_current_test_name() + '/' + name
 
-    def get_renderdoc_path(self):
-        return self._data_path + '/' + AndroidRemoteServer.ADRD_SERVER_APP64 + '/files/RenderDoc/'
+    def get_riderduck_path(self):
+        return self._data_path + '/' + AndroidRemoteServer.ADRD_SERVER_APP64 + '/files/RiderDuck/'
 
     def run_demos(self, args: List[str], timeout=10):
         raw = subprocess.run(['adb', '-s', self.device, 'shell', 'echo', '$EPOCHREALTIME'],
@@ -251,7 +251,7 @@ class AndroidRemoteServer(RemoteServer):
         # Run the command, blocking
         proc = subprocess.run(['adb', '-s', self.device,
                                'shell', 'am', 'start', '-W', '-n', f'{util.get_android_demo_app_name()}/.Loader',
-                               '-e', 'demos', 'RenderDoc', '-e', 'rd_demos'] + args,
+                               '-e', 'demos', 'RiderDuck', '-e', 'rd_demos'] + args,
                               check=True, stdout=subprocess.DEVNULL)
         # Extract the log data
         raw = subprocess.run(['adb', '-s', self.device, 'shell',
@@ -279,7 +279,7 @@ class AndroidRemoteServer(RemoteServer):
 
     def inject_and_run_exe(self, cmdline, envmods, opts):
         package_and_activity = f"{util.get_android_demo_app_name()}/.Loader"
-        args = "-e demos RenderDoc -e rd_demos \'\"" + cmdline + "\"\'"
+        args = "-e demos RiderDuck -e rd_demos \'\"" + cmdline + "\"\'"
 
         log.print(f"Running package:'{package_and_activity}' cmd:'{cmdline}' with env:'{envmods}'")
         res = util.get_remote_server().ExecuteAndInject(
@@ -304,8 +304,8 @@ class AndroidRemoteServer(RemoteServer):
         if not self.is_connected():
             return None
 
-        src = self._base_path + '/RenderDoc'
-        raw = subprocess.run(['adb', '-s', self.device, 'shell', f'cd {src}; ls -t RenderDoc_* | head -1'],
+        src = self._base_path + '/RiderDuck'
+        raw = subprocess.run(['adb', '-s', self.device, 'shell', f'cd {src}; ls -t RiderDuck_* | head -1'],
                              check=True, stdout=subprocess.PIPE, timeout=timeout).stdout
         latestlog = str(raw, 'utf-8').strip()
         if not latestlog:
@@ -325,8 +325,8 @@ class AndroidRemoteServer(RemoteServer):
         if not self.is_connected():
             return None
 
-        src = self.get_renderdoc_path()
-        raw = subprocess.run(['adb', '-s', self.device, 'shell', f'cd {src}; ls -t RenderDoc_* | head -1'],
+        src = self.get_riderduck_path()
+        raw = subprocess.run(['adb', '-s', self.device, 'shell', f'cd {src}; ls -t RiderDuck_* | head -1'],
                              check=True, stdout=subprocess.PIPE, timeout=timeout).stdout
         latestlog = str(raw, 'utf-8').strip()
         if not latestlog:
@@ -346,14 +346,14 @@ class AndroidRemoteServer(RemoteServer):
         if not self.is_connected():
             return None
 
-        src = self.get_renderdoc_path() + "RemoteServer_Server.log"
+        src = self.get_riderduck_path() + "RemoteServer_Server.log"
         if not self.path_exists(src):
             log.print(f"Cannot find server comms log '{src}'")
             return None
 
         os.makedirs(util.get_tmp_dir(), exist_ok=True)
 
-        dst = os.path.join(util.get_tmp_dir(), 'RenderDoc_Server.log')
+        dst = os.path.join(util.get_tmp_dir(), 'RiderDuck_Server.log')
         log.print(f"Copying remote server comms log from '{src}' to '{dst}'")
         self.CopyCaptureFromRemote(src, dst, None)
 

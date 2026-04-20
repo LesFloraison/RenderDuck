@@ -1,6 +1,6 @@
 from typing import List, Tuple
 
-import renderdoc as rd
+import riderduck as rd
 import rdtest
 import struct
 
