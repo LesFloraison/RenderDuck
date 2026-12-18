@@ -23,6 +23,7 @@
  ******************************************************************************/
 
 #include "CaptureDialog.h"
+#include "ManualLaunchFilter.h"
 #include <QAtomicInt>
 #include <QElapsedTimer>
 #include <QHash>
@@ -87,15 +88,6 @@ static bool ProbeManualLaunchGraphicsAPI(ITargetControl *conn)
   }
 
   return IsManualLaunchGraphicsAPI(conn ? QString(conn->GetAPI()) : QString());
-}
-
-static bool IsManualLaunchIgnoredProcess(const QString &name)
-{
-  QString lower = name.toLower();
-
-  return lower == lit("qriderduck.exe") || lower == lit("riderduckui.exe") ||
-         lower == lit("riderduckcmd.exe") || lower == lit("renderpro.exe") ||
-         lower == lit("conhost.exe");
 }
 
 static QString NormaliseManualLaunchPath(const QString &path)
@@ -1450,7 +1442,10 @@ void CaptureDialog::WaitForManualLaunch()
           continue;
         }
 
-        if(!selectedTarget && !relatedTarget)
+        if(!selectedTarget &&
+           (!relatedTarget || IsManualLaunchIgnoredProcess(processNames.value(pid)) ||
+            IsManualLaunchIgnoredProcess(target) || IsManualLaunchIgnoredProcess(target + lit(".exe")) ||
+            IsManualLaunchIgnoredPath(processPaths.value(pid))))
         {
           conn->Shutdown();
           continue;
@@ -1511,6 +1506,10 @@ void CaptureDialog::WaitForManualLaunch()
         QString processPath = NormaliseManualLaunchPath(info.executablePath());
         bool selectedExe = processPath == selectedExePath ||
                            (processPath.isEmpty() && processName == selectedExeName);
+        if(IsManualLaunchIgnoredProcess(info.name()) ||
+           (!selectedExe && IsManualLaunchIgnoredPath(processPath)))
+          continue;
+
         bool relatedPath = !processPath.isEmpty() && processPath.startsWith(selectedExeDir);
         bool watchedChild = HasWatchedAncestor(pid, parents, watchedPids);
 
@@ -1537,16 +1536,17 @@ void CaptureDialog::WaitForManualLaunch()
         uint32_t pid = info.pid();
 
         if(pid == 0 || existingPids.contains(pid) || !watchedPids.contains(pid) ||
-           injectedPids.contains(pid) || IsManualLaunchIgnoredProcess(info.name()))
+           injectedPids.contains(pid))
           continue;
 
         if(cancelled.load())
           break;
 
-        QString processName = info.name().toLower();
-        QString processPath = NormaliseManualLaunchPath(info.executablePath());
-        bool selectedExe = processPath == selectedExePath ||
-                           (processPath.isEmpty() && processName == selectedExeName);
+        bool selectedExe = selectedPids.contains(pid);
+        if(!ShouldInjectManualLaunch(info.name(), processPaths.value(pid), selectedExe,
+                                     !selectedPids.isEmpty()))
+          continue;
+
         int maxAttempts = selectedExe ? maxSelectedAttempts : 1;
 
         if(injectAttempts.value(pid, 0) >= maxAttempts)
