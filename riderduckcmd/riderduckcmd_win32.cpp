@@ -29,10 +29,12 @@
 #include <windows.h>
 #include <string>
 #include <vector>
+#include "../riderduck/os/win32/win32_global_hook.h"
 #include "miniz/miniz.h"
 #include "resource.h"
 
 #include <Psapi.h>
+#include <sddl.h>
 #include <shldisp.h>
 #include <shlobj.h>
 #include <tlhelp32.h>
@@ -800,6 +802,7 @@ public:
   virtual int Execute(const CaptureOptions &)
   {
     CaptureOptions cmdopts;
+    RIDERDUCK_GetDefaultCaptureOptions(&cmdopts);
     cmdopts.DecodeFromString(rdcstr(opts.c_str(), opts.size()));
 
     // make sure the user doesn't accidentally run this with 'a' as a parameter or something.
@@ -846,8 +849,18 @@ public:
       return 1;
     }
 
-    datahandle = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(ShimData),
-                                    GLOBAL_HOOK_DATA_NAME);
+    for(wchar_t &c : wpathmatch)
+      c = (c == L'/') ? L'\\' : c;
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, FALSE};
+    LPSECURITY_ATTRIBUTES mappingSA = NULL;
+    for(const char *sddl : {"D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)S:(ML;;NW;;;LW)",
+                            "D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;GR;;;AU)"})
+      if(!mappingSA && ConvertStringSecurityDescriptorToSecurityDescriptorA(
+                           sddl, SDDL_REVISION_1, &sa.lpSecurityDescriptor, NULL))
+        mappingSA = &sa;
+    datahandle = CreateFileMappingA(INVALID_HANDLE_VALUE, mappingSA, PAGE_READWRITE, 0,
+                                    sizeof(ShimData), GLOBAL_HOOK_DATA_NAME);
+    LocalFree(sa.lpSecurityDescriptor);
 
     if(datahandle)
     {
@@ -858,7 +871,6 @@ public:
       {
         memset(shimdata, 0, sizeof(ShimData));
 
-        wcsncpy_s(shimdata->pathmatchstring, wpathmatch.c_str(), _TRUNCATE);
         wcsncpy_s(shimdata->rdocpath, rdocpath, _TRUNCATE);
         strncpy_s(shimdata->capfile, capfile.c_str(), _TRUNCATE);
         strncpy_s(shimdata->debuglog, debuglog.c_str(), _TRUNCATE);
@@ -866,6 +878,12 @@ public:
 
         static_assert(sizeof(CaptureOptions) <= sizeof(shimdata->opts),
                       "ShimData options is too small");
+
+        if(wpathmatch.size() > 1)
+          wcsncpy_s(shimdata->pathmatchstring + 1, _countof(shimdata->pathmatchstring) - 1,
+                    wpathmatch.c_str() + 1, _TRUNCATE);
+        MemoryBarrier();
+        shimdata->pathmatchstring[0] = wpathmatch[0];
 
         // wait until a write comes in over the pipe
         char buf[16] = {0};
@@ -892,9 +910,102 @@ public:
   }
 };
 
+static void TryInjectIFEOProcess(HANDLE hProcess, DWORD pid)
+{
+  std::vector<wchar_t> imgBuf(32768, 0);
+  DWORD imgLen = (DWORD)imgBuf.size();
+  if(!QueryFullProcessImageNameW(hProcess, 0, imgBuf.data(), &imgLen) || imgLen == 0)
+    return;
+
+  HANDLE map = OpenFileMappingA(FILE_MAP_READ, FALSE, GLOBAL_HOOK_DATA_NAME);
+  if(!map)
+    return;
+
+  ShimData *data = (ShimData *)MapViewOfFile(map, FILE_MAP_READ, 0, 0, sizeof(ShimData));
+  if(!data)
+  {
+    CloseHandle(map);
+    return;
+  }
+
+  size_t matchLen = wcsnlen(data->pathmatchstring, _countof(data->pathmatchstring));
+  bool matched = matchLen >= 4 &&
+                 FindStringOrdinal(FIND_FROMSTART, imgBuf.data(), (int)imgLen,
+                                   data->pathmatchstring, (int)matchLen, TRUE) >= 0;
+
+  CaptureOptions cmdopts;
+  rdcstr capfile, debuglog;
+  if(matched)
+  {
+    memcpy(&cmdopts, data->opts, sizeof(CaptureOptions));
+    capfile.assign(data->capfile, strnlen(data->capfile, sizeof(data->capfile)));
+    debuglog.assign(data->debuglog, strnlen(data->debuglog, sizeof(data->debuglog)));
+  }
+
+  UnmapViewOfFile(data);
+  CloseHandle(map);
+
+  if(!matched)
+    return;
+
+  if(!debuglog.empty())
+    RIDERDUCK_SetDebugLogFile(debuglog);
+  RIDERDUCK_InjectIntoProcess((uint32_t)pid, {}, capfile, cmdopts, false);
+}
+
+static int RunIFEOLaunch(const wchar_t *targetCmd)
+{
+  DWORD procList[2] = {};
+  HWND consoleWnd = GetConsoleWindow();
+  if(consoleWnd && GetConsoleProcessList(procList, 2) == 1)
+  {
+    ShowWindow(consoleWnd, SW_HIDE);
+    FreeConsole();
+  }
+
+  STARTUPINFOW si = {sizeof(si)};
+  GetStartupInfoW(&si);
+  si.lpReserved = si.lpDesktop = si.lpTitle = NULL;
+  si.cbReserved2 = 0;
+  si.lpReserved2 = NULL;
+
+  PROCESS_INFORMATION pi = {};
+  BOOL ok = FALSE;
+  for(bool inherit : {true, false})
+  {
+    std::wstring cmd(targetCmd);
+    if(!inherit)
+      si.dwFlags &= ~STARTF_USESTDHANDLES;
+    // DEBUG_ONLY_THIS_PROCESS bypasses IFEO recursion; CREATE_SUSPENDED pauses before main().
+    ok = CreateProcessW(NULL, &cmd[0], NULL, NULL, inherit,
+                        CREATE_SUSPENDED | DEBUG_ONLY_THIS_PROCESS, NULL, NULL, &si, &pi);
+    if(ok)
+      break;
+  }
+  if(!ok)
+    return (int)GetLastError();
+
+  DebugSetProcessKillOnExit(FALSE);
+  DebugActiveProcessStop(pi.dwProcessId);
+
+  TryInjectIFEOProcess(pi.hProcess, pi.dwProcessId);
+
+  ResumeThread(pi.hThread);
+  CloseHandle(pi.hThread);
+
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  DWORD exitCode = 0;
+  GetExitCodeProcess(pi.hProcess, &exitCode);
+  CloseHandle(pi.hProcess);
+  return (int)exitCode;
+}
+
 // ignore the argc/argv we get here, convert from wide to be sure we're unicode safe.
 int main(int, char *)
 {
+  if(const wchar_t *target = GlobalHook::FindIFEOLaunchTargetCommandLine(GetCommandLineW()))
+    return RunIFEOLaunch(target);
+
   LPWSTR *wargv;
   int argc;
 

@@ -1383,6 +1383,7 @@ void CaptureDialog::WaitForManualLaunch()
     QSet<uint32_t> childPids;
     QSet<uint32_t> injectedPids;
     QHash<uint32_t, int> injectAttempts;
+    QHash<uint32_t, int> ifeoWaitLoops;
     QHash<uint32_t, QString> injectErrors;
     const int maxSelectedAttempts = 20;
     bool hadSelectedProcess = false;
@@ -1470,7 +1471,7 @@ void CaptureDialog::WaitForManualLaunch()
         }
       }
 
-      if(candidateIdent != 0 && childPids.isEmpty() && candidateLoops >= 240)
+      if(candidateIdent != 0 && childPids.isEmpty() && candidateLoops >= 600)
       {
         ident = candidateIdent;
         done.store(1);
@@ -1531,6 +1532,11 @@ void CaptureDialog::WaitForManualLaunch()
         }
       }
 
+      if(cancelled.load())
+        break;
+      if(inspectTargets(processNames, processPaths))
+        return;
+
       for(const QProcessInfo &info : processes)
       {
         uint32_t pid = info.pid();
@@ -1546,6 +1552,15 @@ void CaptureDialog::WaitForManualLaunch()
         if(!ShouldInjectManualLaunch(info.name(), processPaths.value(pid), selectedExe,
                                      !selectedPids.isEmpty()))
           continue;
+
+        if(processNames.value(parents.value(pid)) == lit("riderduckcmd.exe") &&
+           ifeoWaitLoops[pid]++ < 50)
+        {
+          setStatus(tr("Process launched via hook: %1 (PID %2).\nWaiting for control connection...")
+                        .arg(info.name())
+                        .arg(pid));
+          continue;
+        }
 
         int maxAttempts = selectedExe ? maxSelectedAttempts : 1;
 
@@ -1630,7 +1645,7 @@ void CaptureDialog::WaitForManualLaunch()
 
       if(candidateIdent != 0)
         candidateLoops++;
-      QThread::msleep(250);
+      QThread::msleep(100);
     }
 
     done.store(1);
