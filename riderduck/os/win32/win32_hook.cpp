@@ -33,10 +33,15 @@
 #include <set>
 #include "common/common.h"
 #include "common/threading.h"
+#include "core/core.h"
+#include "core/settings.h"
 #include "detours.h"
+#include "streamline_loader.h"
 #include "hooks/hooks.h"
 #include "os/os_specific.h"
 #include "strings/string_utils.h"
+
+RDOC_EXTERN_CONFIG(bool, NV_DisableStreamlineFrameGen)
 
 #define VERBOSE_DEBUG_HOOK OPTION_OFF
 
@@ -741,8 +746,21 @@ static bool IsAPISet(const char *filename)
   return IsAPISet(wfn.c_str());
 }
 
+static HMODULE BlockStreamlinePlugin()
+{
+  static LONG logged = 0;
+  if(InterlockedExchange(&logged, 1) == 0)
+    RDCLOG("Blocking Streamline frame generation plugin during capture");
+  SetLastError(ERROR_MOD_NOT_FOUND);
+  return NULL;
+}
+
 HMODULE WINAPI Hooked_LoadLibraryExA(LPCSTR lpLibFileName, HANDLE fileHandle, DWORD flags)
 {
+  if(ShouldBlockStreamlinePluginLoad(lpLibFileName, flags, NV_DisableStreamlineFrameGen(),
+                                     RiderDuck::Inst().IsReplayApp()))
+    return BlockStreamlinePlugin();
+
   bool dohook = true;
 
   if(s_HookData->libraryIntercept)
@@ -778,6 +796,10 @@ HMODULE WINAPI Hooked_LoadLibraryExA(LPCSTR lpLibFileName, HANDLE fileHandle, DW
 
 HMODULE WINAPI Hooked_LoadLibraryExW(LPCWSTR lpLibFileName, HANDLE fileHandle, DWORD flags)
 {
+  if(ShouldBlockStreamlinePluginLoad(lpLibFileName, flags, NV_DisableStreamlineFrameGen(),
+                                     RiderDuck::Inst().IsReplayApp()))
+    return BlockStreamlinePlugin();
+
   bool dohook = true;
 
   if(s_HookData->libraryIntercept)

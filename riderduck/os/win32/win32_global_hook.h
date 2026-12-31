@@ -218,6 +218,69 @@ struct Value
   }
 };
 
+inline bool ExtractIFEOExecutableName(const std::wstring &pathmatch, std::wstring &exeName)
+{
+  exeName.clear();
+  size_t begin = pathmatch.find_first_not_of(L" \t\r\n");
+  if(begin == std::wstring::npos)
+    return false;
+  size_t end = pathmatch.find_last_not_of(L" \t\r\n");
+  if(end > begin && pathmatch[begin] == L'"' && pathmatch[end] == L'"')
+  {
+    ++begin;
+    --end;
+  }
+
+  size_t slash = pathmatch.find_last_of(L"\\/", end);
+  if(slash != std::wstring::npos && slash >= begin)
+    begin = slash + 1;
+
+  std::wstring base = pathmatch.substr(begin, end - begin + 1);
+  if(base.size() <= 4 || base.size() >= MAX_PATH || base.front() == L' ' || base.back() == L' ' ||
+     base.back() == L'.' || base.find_first_of(L"*?\"<>|:/\\") != std::wstring::npos)
+    return false;
+
+  std::wstring lower = base;
+  for(wchar_t &c : lower)
+  {
+    if(c <= 0x1f)
+      return false;
+    if(c >= L'A' && c <= L'Z')
+      c = wchar_t(c - L'A' + L'a');
+  }
+
+  static const wchar_t kBlocked[] =
+      L"|riderduckcmd.exe|qriderduck.exe|riderduckui.exe|explorer.exe|dllhost.exe|cmd.exe|"
+      L"powershell.exe|pwsh.exe|conhost.exe|svchost.exe|csrss.exe|winlogon.exe|lsass.exe|"
+      L"services.exe|smss.exe|wininit.exe|dwm.exe|";
+  if(lower.compare(lower.size() - 4, 4, L".exe") != 0 ||
+     wcsstr(kBlocked, (L"|" + lower + L"|").c_str()) != NULL)
+    return false;
+
+  exeName = base;
+  return true;
+}
+
+inline const wchar_t *FindIFEOLaunchTargetCommandLine(const wchar_t *cmd)
+{
+  if(!cmd)
+    return NULL;
+  const wchar_t *p = cmd + wcsspn(cmd, L" \t");
+  p = (*p == L'"') ? wcschr(p + 1, L'"') : wcspbrk(p, L" \t");
+  if(!p)
+    return NULL;
+  if(*p == L'"')
+    ++p;
+  p += wcsspn(p, L" \t");
+  if(_wcsnicmp(p, L"ifeolaunch", 10) != 0 || !p[10] || !wcschr(L" \t", p[10]))
+    return NULL;
+  p += 10 + wcsspn(p + 10, L" \t");
+  if(wcsncmp(p, L"--", 2) != 0 || !p[2] || !wcschr(L" \t", p[2]))
+    return NULL;
+  p += 2 + wcsspn(p + 2, L" \t");
+  return *p ? p : NULL;
+}
+
 struct Target
 {
   Component component;
@@ -235,13 +298,25 @@ public:
   std::wstring error, backupPath;
   std::vector<Target> targets;
 
+  // Overridable in unit tests so IFEO registry transactions can be exercised under HKCU.
+  HKEY regRoot = HKEY_LOCAL_MACHINE;
+  const wchar_t *ifeoBasePath =
+      L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options";
+  bool launchHelper = true;
+
   ~Session() { Cleanup(); }
 
-  bool Start(const std::vector<Component> &components, const std::wstring &arguments)
+  bool Start(const std::vector<Component> &components, const std::wstring &arguments,
+             const std::wstring &ifeoExe = L"")
   {
+    const bool useIFEO = !ifeoExe.empty();
+    std::wstring validatedExe;
+    if(useIFEO && !ExtractIFEOExecutableName(ifeoExe, validatedExe))
+      return FailMessage(L"IFEO Global Hook: unsupported target '" + ifeoExe + L"'.");
+
     for(Component component : components)
     {
-      if(!ValidatePath(component.shim, component.architecture, error) ||
+      if((!useIFEO && !ValidatePath(component.shim, component.architecture, error)) ||
          !ValidatePath(component.command, component.architecture, error) ||
          !ValidatePath(component.library, component.architecture, error))
         return Abort();
@@ -249,6 +324,9 @@ public:
       target.component = component;
       targets.push_back(target);
     }
+
+    if(useIFEO && regRoot != HKEY_LOCAL_MACHINE)
+      return StartIFEOKey(validatedExe, arguments);
 
     // A named object's lifetime acts as a lease, without thread-affine mutex ownership. This
     // prevents two instances from interleaving snapshots or overwriting the recovery file.
@@ -280,6 +358,9 @@ public:
         return Abort();
       }
     }
+
+    if(useIFEO)
+      return StartIFEOKey(validatedExe, arguments);
 
     // Snapshot every value in every required view before making the first write.
     for(Target &target : targets)
@@ -320,19 +401,7 @@ public:
       if(!Launch(target, arguments))
         return Abort();
 
-    stopEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
-    if(!stopEvent)
-    {
-      error = Error(L"Could not create Global Hook stop event", GetLastError());
-      return Abort();
-    }
-    thread = CreateThread(NULL, 0, &Worker, this, 0, NULL);
-    if(!thread)
-    {
-      error = Error(L"Could not create Global Hook worker thread", GetLastError());
-      return Abort();
-    }
-    return true;
+    return StartWorker();
   }
 
   void Cleanup()
@@ -340,6 +409,27 @@ public:
     if(cleaned)
       return;
     cleaned = true;
+    if(ifeoKey)
+    {
+      LSTATUS ret = ifeoDebugger.Restore(ifeoKey);
+      if(ret != ERROR_SUCCESS)
+        Append(Error(L"IFEO Global Hook could not restore Debugger", ret));
+
+      DWORD subkeys = 1, values = 1;
+      bool removeEmpty = ifeoKeyCreated && !ifeoDebugger.modified &&
+                         RegQueryInfoKeyW(ifeoKey, NULL, NULL, NULL, &subkeys, NULL, NULL, &values,
+                                          NULL, NULL, NULL, NULL) == ERROR_SUCCESS &&
+                         subkeys == 0 && values == 0;
+      RegCloseKey(ifeoKey);
+      ifeoKey = NULL;
+
+      if(removeEmpty)
+      {
+        LSTATUS delRet = RegDeleteKeyExW(regRoot, ifeoSubkey.c_str(), ifeoView, 0);
+        if(delRet != ERROR_SUCCESS && delRet != ERROR_FILE_NOT_FOUND)
+          Append(Error(L"IFEO Global Hook could not delete empty subkey", delRet));
+      }
+    }
     // Restore both views even if an individual restore fails. Retain the original failure.
     for(Target &target : targets)
     {
@@ -394,6 +484,17 @@ public:
 private:
   HANDLE stopEvent = NULL, thread = NULL, lease = NULL;
   bool cleaned = false;
+  bool ifeoActive = false, ifeoKeyCreated = false;
+  HKEY ifeoKey = NULL;
+  REGSAM ifeoView = 0;
+  std::wstring ifeoSubkey;
+  Value ifeoDebugger{L"Debugger"};
+
+  bool FailMessage(const std::wstring &message)
+  {
+    error = message;
+    return Abort();
+  }
 
   void Append(const std::wstring &message)
   {
@@ -432,6 +533,84 @@ private:
     return 0;
   }
 
+  bool StartIFEOKey(const std::wstring &exe, const std::wstring &arguments)
+  {
+    const char *mapName = targets[0].component.view == KEY_WOW64_64KEY
+                              ? "RiderDuckGlobalHookData64"
+                              : "RiderDuckGlobalHookData32";
+    if(launchHelper && (!Launch(targets[0], arguments) || !WaitForMappingReady(targets[0], mapName)))
+      return Abort();
+
+    BOOL wow64 = FALSE;
+    if(!IsWow64Process(GetCurrentProcess(), &wow64))
+      return FailMessage(Error(L"Could not determine IFEO registry view", GetLastError()));
+
+    ifeoActive = true;
+    ifeoSubkey = std::wstring(ifeoBasePath) + L"\\" + exe;
+    ifeoView = (sizeof(void *) == 8 || wow64) ? KEY_WOW64_64KEY : 0;
+
+    DWORD disp = 0;
+    LSTATUS ret = RegCreateKeyExW(regRoot, ifeoSubkey.c_str(), 0, NULL, REG_OPTION_NON_VOLATILE,
+                                  KEY_QUERY_VALUE | KEY_SET_VALUE | ifeoView, NULL, &ifeoKey, &disp);
+    if(ret != ERROR_SUCCESS)
+      return Fail(targets[0], L"open IFEO registry key", ret);
+
+    ifeoKeyCreated = (disp == REG_CREATED_NEW_KEY);
+    ret = ifeoDebugger.Read(ifeoKey);
+    if(ret != ERROR_SUCCESS)
+      return Fail(targets[0], L"read IFEO Debugger value", ret);
+
+    if(!SaveBackup())
+      return Abort();
+
+    std::wstring dbgCmd = L"\"" + targets[0].component.command + L"\" ifeolaunch --";
+    ret = RegSetValueExW(ifeoKey, ifeoDebugger.name, 0, REG_SZ,
+                         reinterpret_cast<const BYTE *>(dbgCmd.c_str()),
+                         DWORD((dbgCmd.size() + 1) * sizeof(wchar_t)));
+    if(ret != ERROR_SUCCESS)
+      return Fail(targets[0], L"write IFEO Debugger value", ret);
+
+    ifeoDebugger.modified = true;
+    return !launchHelper || StartWorker();
+  }
+
+  bool StartWorker()
+  {
+    stopEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if(!stopEvent)
+      return FailMessage(Error(L"Could not create Global Hook stop event", GetLastError()));
+    thread = CreateThread(NULL, 0, &Worker, this, 0, NULL);
+    if(!thread)
+      return FailMessage(Error(L"Could not create Global Hook worker thread", GetLastError()));
+    return true;
+  }
+
+  bool WaitForMappingReady(const Target &target, const char *mappingName)
+  {
+    for(const ULONGLONG start = GetTickCount64(); GetTickCount64() - start < 5000; Sleep(10))
+    {
+      HANDLE mapping = OpenFileMappingA(FILE_MAP_READ, FALSE, mappingName);
+      if(mapping)
+      {
+        auto firstChar =
+            static_cast<const volatile wchar_t *>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 2));
+        bool ready = firstChar && *firstChar != 0;
+        if(firstChar)
+          UnmapViewOfFile(const_cast<const wchar_t *>(firstChar));
+        CloseHandle(mapping);
+        if(ready)
+          return true;
+      }
+      if(target.process && WaitForSingleObject(target.process, 0) == WAIT_OBJECT_0)
+      {
+        error = L"Global Hook helper exited before initializing shared data.";
+        return false;
+      }
+    }
+    error = Error(L"Global Hook helper timed out", ERROR_TIMEOUT);
+    return false;
+  }
+
   bool SaveBackup()
   {
     std::vector<wchar_t> temp(32768);
@@ -443,7 +622,9 @@ private:
       return false;
     }
     std::wstring destination(temp.data(), length);
-    destination += L"RiderDuck_RestoreGlobalHook.reg";
+    destination += (ifeoActive && regRoot != HKEY_LOCAL_MACHINE)
+                       ? L"RiderDuck_RestoreGlobalHook_Test.reg"
+                       : L"RiderDuck_RestoreGlobalHook.reg";
     std::wstring temporary = destination + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
     std::wstring text = L"\ufeffWindows Registry Editor Version 5.00\r\n";
     BOOL wow64 = FALSE;
@@ -452,8 +633,17 @@ private:
       error = Error(L"Could not determine the registry recovery views", GetLastError());
       return false;
     }
+    if(ifeoActive)
+    {
+      const wchar_t *rootName =
+          (regRoot == HKEY_LOCAL_MACHINE) ? L"HKEY_LOCAL_MACHINE" : L"HKEY_CURRENT_USER";
+      text += L"\r\n[" + std::wstring(rootName) + L"\\" + ifeoSubkey + L"]\r\n";
+      text += ifeoDebugger.RegText();
+    }
     for(const Target &target : targets)
     {
+      if(ifeoActive)
+        break;
       text += L"\r\n[HKEY_LOCAL_MACHINE\\SOFTWARE\\";
       if(target.component.view == KEY_WOW64_32KEY && (sizeof(void *) == 8 || wow64))
         text += L"Wow6432Node\\";

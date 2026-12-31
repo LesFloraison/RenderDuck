@@ -1304,7 +1304,10 @@ RDResult Process::StartGlobalHook(const rdcstr &pathmatch, const rdcstr &capture
       pathmatch.c_str(), capturefile.c_str(), RDCGETLOGFILE(), opts.EncodeAsString().c_str());
 
   GlobalHook::Session *candidate = new GlobalHook::Session;
-  if(!candidate->Start(components, wide(arguments)))
+  std::wstring ifeoExeName;
+  if(GlobalHook::ExtractIFEOExecutableName(wide(pathmatch), ifeoExeName))
+    components.resize(1);
+  if(!candidate->Start(components, wide(arguments), ifeoExeName))
   {
     rdcstr message = StringFormat::Wide2UTF8(candidate->error.c_str());
     delete candidate;

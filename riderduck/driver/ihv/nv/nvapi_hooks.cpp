@@ -35,6 +35,9 @@
 
 #include "official/nvapi/nvapi.h"
 
+RDOC_CONFIG(bool, NV_DisableStreamlineFrameGen, true,
+            "Disable NVIDIA Streamline Frame Generation (DLSS-G / Latewarp) during capture.");
+
 RDOC_CONFIG(bool, NV_BlockNVAPI, false,
             "Completely block nvapi from activating, pretend no NV GPU is present");
 
@@ -148,6 +151,13 @@ public:
     nvapi_QueryInterface.Register(BIT_SPECIFIC_DLL("nvapi.dll", "nvapi64.dll"),
                                   "nvapi_QueryInterface", nvapi_QueryInterface_hook);
 
+    const char *sl = "sl.interposer.dll";
+    LibraryHooks::RegisterLibraryHook(sl, NULL);
+    slIsFeatureSupported.Register(sl, "slIsFeatureSupported", slIsFeatureSupported_hook);
+    slIsFeatureLoaded.Register(sl, "slIsFeatureLoaded", slIsFeatureLoaded_hook);
+    slSetFeatureLoaded.Register(sl, "slSetFeatureLoaded", slSetFeatureLoaded_hook);
+    slGetFeatureRequirements.Register(sl, "slGetFeatureRequirements", slGetFeatureRequirements_hook);
+
     // we need to wrap nvcodec to handle unwrapping D3D11 pointers passed to it
     LibraryHooks::RegisterLibraryHook(BIT_SPECIFIC_DLL("nvEncodeAPI.dll", "nvEncodeAPI64.dll"), NULL);
     NvEncodeCreate.Register(BIT_SPECIFIC_DLL("nvEncodeAPI.dll", "nvEncodeAPI64.dll"),
@@ -163,6 +173,64 @@ private:
   static NVHook nvhooks;
 
   std::unordered_map<uint32_t, const char *> nvapi_lookup;
+
+  static constexpr uint32_t kSLFeatureDLSSG = 1000;
+  static constexpr uint32_t kSLFeatureMissing = 31;
+
+  template <typename Hook, typename... Args>
+  static uint32_t CallOrDisableSLFrameGen(Hook &hook, LONG &logged, const char *msg,
+                                          uint32_t feature, Args... args)
+  {
+    if(feature == kSLFeatureDLSSG && NV_DisableStreamlineFrameGen())
+    {
+      if(InterlockedExchange(&logged, 1) == 0)
+        RDCLOG("%s", msg);
+      return kSLFeatureMissing;
+    }
+    auto orig = hook();
+    return orig ? orig(feature, args...) : kSLFeatureMissing;
+  }
+
+  static uint32_t __cdecl slIsFeatureSupported_hook(uint32_t feature, const void *adapter)
+  {
+    static LONG logged = 0;
+    return CallOrDisableSLFrameGen(nvhooks.slIsFeatureSupported, logged,
+                                   "Reporting Streamline DLSS-G as unsupported", feature, adapter);
+  }
+  static uint32_t __cdecl slIsFeatureLoaded_hook(uint32_t feature, bool *loaded)
+  {
+    if(feature == kSLFeatureDLSSG && NV_DisableStreamlineFrameGen())
+    {
+      if(loaded)
+        *loaded = false;
+      return 0;
+    }
+    auto orig = nvhooks.slIsFeatureLoaded();
+    return orig ? orig(feature, loaded) : kSLFeatureMissing;
+  }
+  static uint32_t __cdecl slSetFeatureLoaded_hook(uint32_t feature, bool loaded)
+  {
+    static LONG logged = 0;
+    if(feature == kSLFeatureDLSSG && NV_DisableStreamlineFrameGen() && !loaded)
+    {
+      auto orig = nvhooks.slSetFeatureLoaded();
+      return orig ? orig(feature, false) : 0;
+    }
+    return CallOrDisableSLFrameGen(nvhooks.slSetFeatureLoaded, logged,
+                                   "Declining Streamline DLSS-G activation", feature, loaded);
+  }
+  static uint32_t __cdecl slGetFeatureRequirements_hook(uint32_t feature, void *requirements)
+  {
+    static LONG logged = 0;
+    return CallOrDisableSLFrameGen(nvhooks.slGetFeatureRequirements, logged,
+                                   "Reporting Streamline DLSS-G requirements as unavailable",
+                                   feature, requirements);
+  }
+
+  HookedFunction<decltype(&slIsFeatureSupported_hook)> slIsFeatureSupported;
+  HookedFunction<decltype(&slIsFeatureLoaded_hook)> slIsFeatureLoaded;
+  HookedFunction<decltype(&slSetFeatureLoaded_hook)> slSetFeatureLoaded;
+  HookedFunction<decltype(&slGetFeatureRequirements_hook)> slGetFeatureRequirements;
 
   HookedFunction<PFNNVQueryInterface> nvapi_QueryInterface;
   HookedFunction<PFN_NvEncodeAPICreateInstance> NvEncodeCreate;
