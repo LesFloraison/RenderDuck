@@ -802,7 +802,6 @@ public:
   virtual int Execute(const CaptureOptions &)
   {
     CaptureOptions cmdopts;
-    RIDERDUCK_GetDefaultCaptureOptions(&cmdopts);
     cmdopts.DecodeFromString(rdcstr(opts.c_str(), opts.size()));
 
     // make sure the user doesn't accidentally run this with 'a' as a parameter or something.
